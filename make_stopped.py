@@ -11,7 +11,7 @@ from player import font_for
 
 SCALE = 4  # Pillow doesn't smooth curves, so draw large and shrink.
 LARGE = SIZE * SCALE
-LABEL = numpy.array([242, 195, 52])
+LABEL = numpy.array([194, 156, 42])
 CENTER = 102
 ARM_X, PIVOT_Y = 214, 38
 ARM = [(ARM_X, 16), (ARM_X, 150), (206, 172)]
