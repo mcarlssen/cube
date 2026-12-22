@@ -96,6 +96,7 @@ To add a station of your own, write a function that returns a 240×240 Pillow im
 | `src/clock.h`, `src/fire.h` | Clock and campfire drawing |
 | `page.html` | Control page; the build compresses it into the firmware |
 | `make_assets.py` | Redraws the clock's digits and icons into `src/assets.h` (macOS only) |
+| `make_stopped.py` | Redraws `stopped.png`, the turntable shown when Spotify is stopped (macOS only) |
 | `cube.py` | Shared by the Mac scripts to send frames |
 
 Run the script tests with:

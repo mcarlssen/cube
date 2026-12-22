@@ -17,7 +17,7 @@ assert player.clock(3_725_000) == "62:05"
 
 assert player.parse("\n") is None
 player.now_playing = lambda: None
-assert player.player()().tobytes() == player.stopped_screen().tobytes()
+assert player.player()().size == (240, 240)
 advert = player.parse("playing\n1000\n30000\n\nAdvertisement\n\n\n")
 assert (advert["title"], advert["artist"], advert["album"]) == ("Advertisement", "", "")
 

@@ -7,6 +7,7 @@
 import io
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy
 import requests
@@ -109,26 +110,7 @@ def fetch_art(url):
 
 
 def stopped_screen():
-    """A record at rest, for when Spotify is stopped or closed."""
-    scale = 4  # Pillow doesn't smooth curves, so draw large and shrink.
-    image = Image.new("RGB", (SIZE * scale, SIZE * scale), (12, 12, 14))
-    draw = ImageDraw.Draw(image)
-
-    def disc(radius, fill, outline=None):
-        x, y = 120 * scale, 88 * scale
-        radius *= scale
-        draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill, outline, scale)
-
-    disc(72, (30, 30, 33), (70, 70, 74))
-    for radius in range(66, 30, -6):
-        disc(radius, (30, 30, 33), (50, 50, 54))
-    disc(25, GREEN)
-    disc(4, (12, 12, 14))
-    image = image.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
-    draw = ImageDraw.Draw(image)
-    draw.text((SIZE / 2, 188), "Stopped", "white", font_for("", 26, bold=True), anchor="mm")
-    draw.text((SIZE / 2, 215), "Press play in Spotify", GREY, font_for("", 16), anchor="mm")
-    return image
+    return Image.open(Path(__file__).with_name("stopped.png")).convert("RGB")
 
 
 def player():
