@@ -108,9 +108,26 @@ def fetch_art(url):
     return Image.open(io.BytesIO(response.content)).convert("RGB").resize((SIZE, SIZE))
 
 
-def idle_screen():
-    image = Image.new("RGB", (SIZE, SIZE))
-    ImageDraw.Draw(image).text((SIZE / 2, SIZE / 2), "Nothing playing", GREY, font_for("", 20), anchor="mm")
+def stopped_screen():
+    """A record at rest, for when Spotify is stopped or closed."""
+    scale = 4  # Pillow doesn't smooth curves, so draw large and shrink.
+    image = Image.new("RGB", (SIZE * scale, SIZE * scale), (12, 12, 14))
+    draw = ImageDraw.Draw(image)
+
+    def disc(radius, fill, outline=None):
+        x, y = 120 * scale, 88 * scale
+        radius *= scale
+        draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill, outline, scale)
+
+    disc(72, (30, 30, 33), (70, 70, 74))
+    for radius in range(66, 30, -6):
+        disc(radius, (30, 30, 33), (50, 50, 54))
+    disc(25, GREEN)
+    disc(4, (12, 12, 14))
+    image = image.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+    draw = ImageDraw.Draw(image)
+    draw.text((SIZE / 2, 188), "Stopped", "white", font_for("", 26, bold=True), anchor="mm")
+    draw.text((SIZE / 2, 215), "Press play in Spotify", GREY, font_for("", 16), anchor="mm")
     return image
 
 
@@ -122,7 +139,7 @@ def player():
         nonlocal shown, background
         track = now_playing()
         if track is None:
-            return idle_screen()
+            return stopped_screen()
         identity = (track["title"], track["artist"], track["album"], track["art"])
         if identity != shown:
             background = render_background(track, fetch_art(track["art"]))

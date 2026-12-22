@@ -16,6 +16,8 @@ assert rgb565(Image.new("RGB", (1, 1), (0, 0, 255))) == b"\x00\x1f"
 assert player.clock(3_725_000) == "62:05"
 
 assert player.parse("\n") is None
+player.now_playing = lambda: None
+assert player.player()().tobytes() == player.stopped_screen().tobytes()
 advert = player.parse("playing\n1000\n30000\n\nAdvertisement\n\n\n")
 assert (advert["title"], advert["artist"], advert["album"]) == ("Advertisement", "", "")
 

@@ -64,7 +64,7 @@ These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs th
 
 A script takes the screen when it starts. After that the dial decides, so you can run both and switch between them.
 
-- `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time.
+- `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is stopped or closed, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format.
 
 ## Control it from scripts
