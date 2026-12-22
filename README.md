@@ -26,32 +26,22 @@ The cube serves its own control page:
 
 ## Install
 
-You need [PlatformIO](https://platformio.org/install/cli).
+1. Download the `.bin.gz` file from [`firmware`](firmware). Don't unzip it; the stock updater may reject the larger file.
+2. Open `http://<cube-ip>/update`, choose the file, and keep the cube powered until it restarts.
+3. If the cube shows Wi-Fi setup, join `CubeSetup` with the password `cubesetup`, open `http://192.168.4.1`, and enter your network details. Only 2.4 GHz networks work.
+4. Open `http://<cube-ip>` and choose your town under **Setup**. The time zone and daylight saving follow it.
 
-1. Get the code and set your location and time zone:
+For the Spotify and Blackbox stations, also get the scripts. The control page's launch commands assume this folder:
 
-   ```bash
-   git clone https://github.com/mcarlssen/cube.git ~/github/oled-display
-   cd ~/github/oled-display
-   cp src/location.example.h src/location.h
-   ```
+```bash
+git clone https://github.com/mcarlssen/cube.git ~/github/oled-display
+```
 
-   Edit `src/location.h`. The control page's launch commands assume this folder; if you use another one, change the path in `page.html`.
+## Update
 
-   Temperatures are in Fahrenheit, the clock is 12-hour, and it dims from 5 PM to 7 AM. To change these, edit `src/main.cpp` and `src/clock.h`.
+The control page checks this repository each time it opens. When there is a newer version, **Setup** shows an Install button: your browser downloads the firmware from GitHub, checks that it isn't damaged, and sends it to the cube. Your town, Wi-Fi and flip settings are kept.
 
-2. Build and compress the firmware. The stock updater may reject an uncompressed file as too large.
-
-   ```bash
-   pio run
-   gzip -9 -k -f .pio/build/cube/firmware.bin
-   ```
-
-3. Open `http://<cube-ip>/update`, choose `.pio/build/cube/firmware.bin.gz`, and keep the cube powered until it restarts.
-
-4. If the cube shows Wi-Fi setup, join `CubeSetup` with the password `cubesetup`, open `http://192.168.4.1`, and enter your network details. Only 2.4 GHz networks work.
-
-Later updates use the same steps 2 and 3.
+The cube trusts whatever is in `firmware` on `main`, so anyone who can push there can change what it offers to install.
 
 ## Spotify and Blackbox
 
@@ -74,6 +64,7 @@ curl http://<cube-ip>/mode -d name=clock        # or campfire, spotify, blackbox
 curl http://<cube-ip>/text --data-urlencode 'text=Hello' -d size=2 -d color=ffffff -d bg=000000
 curl http://<cube-ip>/brightness -d level=128   # 0 to 255
 curl http://<cube-ip>/flip -d horizontal=0 -d vertical=1
+curl http://<cube-ip>/location -d latitude=51.51 -d longitude=-0.13
 curl http://<cube-ip>/state
 ```
 
@@ -97,7 +88,12 @@ To add a station of your own, write a function that returns a 240×240 Pillow im
 | `page.html` | Control page; the build compresses it into the firmware |
 | `make_assets.py` | Redraws the clock's digits and icons into `src/assets.h` (macOS only) |
 | `make_stopped.py` | Redraws `stopped.png`, the turntable shown when Spotify is stopped (macOS only) |
+| `release.sh` | Builds the next version into `firmware/` |
 | `cube.py` | Shared by the Mac scripts to send frames |
+
+Temperatures are in Fahrenheit, the clock is 12-hour, and it dims from 5 PM to 7 AM. To change these, edit `src/main.cpp` and `src/clock.h`.
+
+You need [PlatformIO](https://platformio.org/install/cli). To release a version, run `./release.sh`, install the new file on a cube at `/update`, and check it works. Then commit and push `firmware`. Every control page offers the version once it is on `main`.
 
 Run the script tests with:
 

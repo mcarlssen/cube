@@ -2,4 +2,3 @@
 __pycache__/
 backup/
 src/page.h
-src/location.h

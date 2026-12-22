@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Cube display</title>
 <style>
-:root{--case:#e8e7e3;--ink:#1b1b1b;--dim:#6b6a66;--red:#c4261d;--line:#b9b7b1;--step:7rem}
+:root{--case:#e8e7e3;--ink:#1b1b1b;--dim:#6b6a66;--red:#c4261d;--line:#b9b7b1;--step:4.2rem}
 *{box-sizing:border-box}
 body{margin:0;padding:clamp(1rem,4vw,3.5rem);min-height:100vh;color:var(--ink);font:15px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;
   background:linear-gradient(#c9ccce,#b4b7b9 62%,#8f8a83 62%,#a39d95)}
@@ -15,15 +15,15 @@ button,input,textarea{font:inherit;color:inherit}
 .tuner{border-radius:.8rem;overflow:hidden;background:#f6f5f1;box-shadow:0 0 0 2px #222,0 0 0 5px #cfcdc7,0 3px 0 5px #fff,inset 0 0 0 1px #000}
 .columns{display:grid;grid-template-columns:2.4fr 1fr 1fr}
 .heads{border-bottom:1px solid var(--line);background:#f6f5f1}
-.heads button{all:unset;cursor:pointer;padding:.8rem 1.4rem;font-size:.85rem;color:var(--dim)}
+.heads button{all:unset;cursor:pointer;padding:.55rem 1.2rem;font-size:.85rem;white-space:nowrap;color:var(--dim)}
 .heads button[aria-pressed=true]{color:var(--red);font-weight:600}
 .heads button:focus-visible{outline:3px solid var(--red);outline-offset:-4px}
-.glass{position:relative;height:19rem;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+.glass{position:relative;height:11.4rem;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none}
 .drum{position:relative;overflow:hidden;border-right:1px solid var(--line)}
 .drum:last-of-type{border:0}
 .strip{position:absolute;left:0;right:0;top:50%;transition:transform .28s cubic-bezier(.2,.9,.3,1)}
 .strip>*{position:absolute;left:0;right:0;transform:translateY(-50%)}
-#modes>*{padding-left:1.9rem;font-size:clamp(2.6rem,9vw,6.6rem);font-weight:500;letter-spacing:-.045em;line-height:1;white-space:nowrap}
+#modes>*{padding-left:1.9rem;font-size:clamp(2rem,7vw,3.95rem);font-weight:500;letter-spacing:-.045em;line-height:1;white-space:nowrap}
 .tick{height:1px;background:linear-gradient(90deg,transparent 78%,#8a8882 78%)}
 .tick.major{background:linear-gradient(90deg,transparent 68%,#222 68%)}
 .tick b{position:absolute;right:36%;top:-1.45em;font-weight:500;font-size:1rem;font-variant-numeric:tabular-nums}
@@ -39,7 +39,7 @@ canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0
 .tray{min-height:5.6rem}
 .grille{height:5.4rem;background:radial-gradient(circle,#24231f 0 .13rem,#fff 0.16rem,#0000 .2rem) 0 0/.72rem .72rem}
 .row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center}
-.tape{flex:1 1 14rem;height:3.5rem;padding:.35rem .8rem;border:0;border-radius:2px;resize:none;color:#fff;font:600 1.1rem/1.35 "Courier New",monospace;letter-spacing:.12em;
+.tape{flex:1 1 14rem;min-width:0;height:3.5rem;padding:.35rem .8rem;border:0;border-radius:2px;resize:none;color:#fff;font:600 1.1rem/1.35 "Courier New",monospace;letter-spacing:.12em;
   text-shadow:0 0 2px #fff,0 1px 1px #000;background:linear-gradient(#34383f,#15171b 45%,#22252b);box-shadow:inset 0 1px 0 #6d737d,0 2px 3px #0006}
 .ink{display:grid;justify-items:center;gap:.2rem;font-size:.75rem;color:var(--dim)}
 .ink input{appearance:none;width:2.4rem;height:2.4rem;padding:0;border:3px solid #cfcdc7;border-radius:50%;overflow:hidden;cursor:pointer;box-shadow:0 1px 0 #fff,inset 0 2px 4px #0008}
@@ -75,11 +75,16 @@ canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0
 .card summary{cursor:pointer;font-weight:600}.card details{margin:.8rem 0}
 .card pre{overflow:auto;padding:.8rem;background:#e9e7df}
 .card a{color:var(--red)}
+.card .key{padding:.5rem .9rem}
+.card input{flex:1 1 10rem;max-width:20rem;padding:.5rem .7rem;border:1px solid #8a8882;border-radius:.3rem;background:#fff}
+.places{margin-top:.6rem}.places button{padding:.4rem .7rem;border:1px solid #8a8882;border-radius:.3rem;background:#fff;cursor:pointer}
 #launch .tape{letter-spacing:0;font-size:1rem}#launch label{display:block;margin-bottom:.5rem}
 #modes>.missing{color:#a9a7a0}
 [hidden]{display:none!important}
-@media(max-width:52rem){.radio{padding:1rem}.panel{grid-template-columns:8rem 1fr;gap:1.2rem}.middle{grid-column:1/-1;grid-row:1}.glass{height:14rem}:root{--step:4.6rem}
-  .heads button{padding:.7rem .6rem}#modes>*{padding-left:1.5rem;font-size:clamp(1.8rem,9.4vw,4.4rem)}.knob{width:8.5rem;height:8.5rem}.lamp{margin-left:0}}
+@media(max-width:60rem){.radio{padding:1.2rem}.panel{grid-template-columns:8.5rem minmax(0,1fr) 8.5rem;gap:1.4rem;padding-top:1.6rem}.knob{width:8rem;height:8rem}}
+@media(max-width:42rem){.panel{grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center}.middle{grid-column:1/-1;grid-row:1;width:100%}.monitor{width:8.5rem}
+  .tray{min-height:0}.grille{height:2.9rem}.heads button{padding:.55rem .5rem;font-size:.8rem}#modes>*{padding-left:1.6rem}.foot{gap:.9rem 1.6rem}.lamp{margin-left:0}}
+@media(max-width:23rem){.knob{width:6.6rem;height:6.6rem}.monitor{width:7rem}#modes>*{padding-left:1.5rem;font-size:1.5rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -131,13 +136,21 @@ canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0
     <span class="lamp" id="status" role="status">Ready</span>
   </section>
 </main>
+<aside class="card"><details id="setup"><summary>Setup</summary>
+<p id="located"></p>
+<form class="row" id="place"><input name="name" required aria-label="Town or postal code" placeholder="Town or postal code"><button class="key">Find</button></form>
+<div class="row places" id="places"></div>
+<p id="version" role="status">Checking for updates…</p>
+<button class="key" id="install" hidden></button>
+<p><a href="/update">Upload a firmware file instead</a></p>
+</details></aside>
 <aside class="card"><details id="help"><summary>Instruction manual</summary>
 
 <details><summary>Using this page</summary>
 <ul>
 <li><b>Text</b>: up to 500 bytes, plain English characters only. Long lines wrap; text that is too tall is cut off.</li>
 <li><b>Image</b>: any picture your browser can open. It is scaled to fit 240&times;240. GIFs show one frame.</li>
-<li><b>Clock and weather</b>: shown at power-up. Weather updates every 15 minutes. The screen dims from 5 PM to 7 AM.</li>
+<li><b>Clock and weather</b>: shown at power-up. Choose your town under Setup; the time zone follows it. Weather updates every 15 minutes. The screen dims from 5 PM to 7 AM.</li>
 <li><b>Campfire</b>: runs on the cube until you choose something else.</li>
 <li><b>Brightness</b>: resets to full after a restart. At 0 the screen is dark.</li>
 <li><b>Orientation</b>: saved across restarts. Flipping while showing text or a picture returns to the clock.</li>
@@ -156,6 +169,7 @@ canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0
 curl http://HOST/brightness -d level=128
 curl http://HOST/flip -d horizontal=0 -d vertical=1
 curl http://HOST/mode -d name=campfire
+curl http://HOST/location -d latitude=51.51 -d longitude=-0.13
 curl http://HOST/state</pre>
 <p>Modes are clock, campfire, spotify and blackbox. Size is 1 to 6 and brightness is 0 to 255. Images are raw 240-pixel rows of big-endian RGB565. Add <code>?y=</code> to replace only the rows from there down.</p>
 <pre>ffmpeg -i in.png -vf scale=240:240 -frames:v 1 \
@@ -167,11 +181,10 @@ curl http://HOST/image -F image=@out.raw</pre>
 <ul>
 <li><b>New Wi-Fi network</b>: if the cube can't connect, it opens a hotspot called <code>CubeSetup</code>, password <code>cubesetup</code>. Join it and open <code>192.168.4.1</code>. Only 2.4 GHz networks work.</li>
 <li><b>Lost its address</b>: unplug it and plug it back in. The address shows for 5 seconds at startup.</li>
-<li><b>Firmware</b>: upload a <code>.bin.gz</code> file made for this cube below, and keep it powered until it restarts. The wrong file can stop it from starting.</li>
+<li><b>Firmware</b>: when an update is available, Setup shows an Install button. This browser downloads it from GitHub and sends it to the cube. Keep the cube powered until it restarts.</li>
 <li><b>Security</b>: there is no password. Anyone on your network can control or update the cube.</li>
 </ul></details>
-</details>
-<p><a href="/update">Update firmware</a></p></aside>
+</details></aside>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -309,8 +322,73 @@ $('copy').onclick = () => {
   $('command').select();
   say(document.execCommand('copy') ? 'Command copied' : 'Press Cmd+C to copy');
 };
+$('place').onsubmit = async event => {
+  event.preventDefault();
+  $('places').textContent = 'Searching…';
+  try {
+    const url = 'https://geocoding-api.open-meteo.com/v1/search?count=6&name=' + encodeURIComponent(event.target.name.value);
+    const {results = []} = await (await fetch(url)).json();
+    $('places').textContent = results.length ? '' : 'No match. Try just the town name.';
+    results.forEach(({name, admin1, country, latitude, longitude}) => {
+      const button = Object.assign(document.createElement('button'), {textContent: [name, admin1, country].filter(Boolean).join(', ')});
+      button.onclick = async () => {
+        if (await send('/location', new URLSearchParams({latitude, longitude}))) $('places').textContent = 'Set to ' + button.textContent + '.';
+      };
+      $('places').append(button);
+    });
+  } catch { $('places').textContent = 'Town search needs an internet connection.'; }
+};
+
+const FIRMWARE = 'https://raw.githubusercontent.com/mcarlssen/cube/main/firmware/';
+let installing = false, firstPoll = true;
+async function download(name) {
+  const response = await fetch(FIRMWARE + name);
+  if (!response.ok) throw new Error('GitHub answered ' + response.status);
+  return response;
+}
+async function checkForUpdate() {
+  try {
+    const latest = Number(await (await download('version.txt')).text());
+    const newer = latest > device.version;
+    $('version').textContent = `Firmware version ${device.version}. ` + (newer ? `Version ${latest} is available.` : 'Up to date.');
+    $('install').hidden = !newer;
+    $('install').textContent = 'Install version ' + latest;
+    $('install').onclick = () => install(latest);
+    if (newer) $('setup').open = true;
+  } catch { $('version').textContent = `Firmware version ${device.version}. Could not check for updates.`; }
+}
+async function install(latest) {
+  const tell = message => $('version').textContent = message;
+  installing = true;
+  $('install').hidden = true;
+  try {
+    tell('Downloading…');
+    const file = await (await download(`cube-${latest}.bin.gz`)).blob();
+    // Decompressing checks the file's CRC; 0xE9 starts every ESP8266 image.
+    const image = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    if (new Uint8Array(image)[0] !== 0xE9) throw new Error('The download is not cube firmware');
+    tell('Installing. Keep the cube powered…');
+    const form = new FormData();
+    form.append('firmware', file, 'firmware.bin.gz');
+    const reply = await (await fetch('/update', {method: 'POST', body: form})).text();
+    if (!reply.includes('Update Success')) throw new Error(reply.replace(/<[^>]*>/g, ' ').trim());
+    tell('Restarting…');
+    for (let i = 0; i < 40; i++) {
+      await new Promise(done => setTimeout(done, 2000));
+      const state = await fetch('/state', {signal: AbortSignal.timeout(3000)}).then(response => response.json()).catch(() => ({}));
+      if (state.version === latest) return location.reload();
+    }
+    throw new Error('The cube has not come back. Check its screen');
+  } catch (error) {
+    tell(`Update stopped: ${error.message}.`);
+    $('install').hidden = false;
+  }
+  installing = false;
+}
+
 let lampFor = '';
 async function poll() {
+  if (installing) return;
   const askedAt = Date.now();
   try {
     const state = await (await fetch('/state')).json();
@@ -320,6 +398,10 @@ async function poll() {
     if (level !== device.level) dials.level.value = level;
     Object.assign(device, state, {level});
     flips.forEach(id => $(id).checked = state[id]);
+    $('located').textContent = state.located ? 'Your town is set. To change it, search for another.' : 'Choose your town to start the clock and weather.';
+    if (firstPoll && !state.located) $('setup').open = true;
+    if (firstPoll) checkForUpdate();
+    firstPoll = false;
     const stopped = state[device.mode] === false;
     const lamp = stopped ? MODES.find(name => name.toLowerCase() === device.mode) + ' is not running' : 'Connected';
     if (lamp !== lampFor) say(lampFor = lamp, stopped);

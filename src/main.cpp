@@ -8,6 +8,7 @@
 //   curl http://<ip>/mode -d name=clock   (or campfire, spotify, blackbox)
 //   curl http://<ip>/state
 //   curl http://<ip>/flip -d horizontal=0 -d vertical=1   (remembered across restarts)
+//   curl http://<ip>/location -d latitude=51.51 -d longitude=-0.13   (remembered across restarts)
 //
 // Update: gzip -9 the build's firmware.bin and upload the .gz at /update.
 #include <Arduino.h>
@@ -21,15 +22,13 @@
 
 #include "clock.h"
 #include "fire.h"
-#include "location.h"
 #include "page.h"
 
 constexpr int SIZE = 240;
 constexpr uint8_t BACKLIGHT_PIN = 5;
 constexpr uint8_t FLIP_HORIZONTAL = 1, FLIP_VERTICAL = 2, FLIP_SAVED = 0xA0;
-constexpr char WEATHER_URL[] =
-    "http://api.open-meteo.com/v1/forecast?latitude=" LATITUDE "&longitude=" LONGITUDE
-    "&current=temperature_2m,weather_code,is_day&temperature_unit=fahrenheit";
+constexpr uint32_t PLACE_SAVED = 0x43554245;
+constexpr int PLACE_ADDRESS = 4;
 constexpr uint32_t WEATHER_INTERVAL_MS = 15 * 60 * 1000;
 constexpr uint32_t WEATHER_RETRY_MS = 60 * 1000;
 constexpr int NIGHT_START_HOUR = 17, NIGHT_END_HOUR = 7;
@@ -58,6 +57,14 @@ uint32_t checkedInAt[MODE_COUNT];
 bool noticeShown = false;
 bool imageAccepted;
 
+struct Place {
+  uint32_t saved;
+  float latitude, longitude;
+  int32_t utcOffset;  // seconds, refreshed with the weather so daylight saving follows along
+};
+
+Place place;
+bool weatherDue = true;
 Weather weather;
 int brightness = 255;
 int shownMinute;
@@ -208,6 +215,31 @@ void startClock() {
   shownMinute = -1;
 }
 
+void savePlace() {
+  EEPROM.put(PLACE_ADDRESS, place);
+  EEPROM.commit();
+}
+
+bool parseDegrees(const String &value, float limit, float &degrees) {
+  char *end;
+  degrees = strtof(value.c_str(), &end);
+  return value.length() && !*end && fabsf(degrees) <= limit;
+}
+
+void handleLocation() {
+  Place next = {PLACE_SAVED, 0, 0, 0};
+  if (!parseDegrees(server.arg("latitude"), 90, next.latitude) ||
+      !parseDegrees(server.arg("longitude"), 180, next.longitude)) {
+    return server.send(400, "text/plain", "latitude and longitude must be decimal degrees\n");
+  }
+  place = next;
+  savePlace();
+  weather.known = false;
+  weatherDue = true;
+  if (mode == CLOCK) startClock();
+  server.send(200, "text/plain", "ok\n");
+}
+
 void startStation(Mode station) {
   enterMode(station);
   tft.fillScreen(TFT_BLACK);
@@ -246,7 +278,8 @@ void handleCheckin() {
 }
 
 void handleState() {
-  String json = String("{\"mode\":\"") + MODE_NAMES[mode] + "\",\"level\":" + brightness;
+  String json = String("{\"mode\":\"") + MODE_NAMES[mode] + "\",\"version\":" + FIRMWARE_VERSION + ",\"level\":" + brightness;
+  json += String(",\"located\":") + (place.saved == PLACE_SAVED ? "true" : "false");
   json += String(",\"horizontal\":") + (flip & FLIP_HORIZONTAL ? "true" : "false");
   json += String(",\"vertical\":") + (flip & FLIP_VERTICAL ? "true" : "false");
   json += String(",\"spotify\":") + (isRunning(SPOTIFY) ? "true" : "false");
@@ -265,9 +298,9 @@ void handleFlip() {
   server.send(200, "text/plain", "ok\n");
 }
 
-bool readNumber(const String &json, const char *key, float &value) {
-  const int current = json.indexOf("\"current\":{");
-  const int start = current < 0 ? -1 : json.indexOf(key, current);
+bool readNumber(const String &json, const char *key, float &value, const char *section = "\"current\":{") {
+  const int from = json.indexOf(section);
+  const int start = from < 0 ? -1 : json.indexOf(key, from);
   if (start < 0) return false;
   value = json.substring(start + strlen(key)).toFloat();
   return true;
@@ -277,22 +310,38 @@ bool fetchWeather() {
   WiFiClient client;
   HTTPClient http;
   http.setTimeout(5000);
-  if (!http.begin(client, WEATHER_URL)) return false;
+  if (!http.begin(client, String("http://api.open-meteo.com/v1/forecast?latitude=") + String(place.latitude, 4) +
+                              "&longitude=" + String(place.longitude, 4) +
+                              "&current=temperature_2m,weather_code,is_day&temperature_unit=fahrenheit&timezone=auto")) return false;
   const bool succeeded = http.GET() == HTTP_CODE_OK;
   const String json = succeeded ? http.getString() : String();
   http.end();
-  float temperature, code, day;
+  float temperature, code, day, utcOffset;
   if (!readNumber(json, "\"temperature_2m\":", temperature) || !readNumber(json, "\"weather_code\":", code) ||
-      !readNumber(json, "\"is_day\":", day)) {
+      !readNumber(json, "\"is_day\":", day) ||
+      !readNumber(json, "\"utc_offset_seconds\":", utcOffset, "{")) {
     return false;
   }
   weather = {true, static_cast<int>(lround(temperature)), static_cast<int>(code), day != 0};
+  if (place.utcOffset != static_cast<int32_t>(utcOffset)) {
+    place.utcOffset = utcOffset;
+    savePlace();
+    shownMinute = -1;
+  }
   return true;
 }
 
 void updateClock() {
-  static uint32_t checkedAt, wait = 0;
-  if (millis() - checkedAt >= wait) {
+  static uint32_t checkedAt, wait;
+  if (place.saved != PLACE_SAVED) {
+    if (!noticeShown) {
+      showText("Set your town at\n" + WiFi.localIP().toString(), 1, TFT_WHITE, TFT_BLACK);
+      noticeShown = true;
+    }
+    return;
+  }
+  if (weatherDue || millis() - checkedAt >= wait) {
+    weatherDue = false;
     wait = fetchWeather() ? WEATHER_INTERVAL_MS : WEATHER_RETRY_MS;
     checkedAt = millis();
     drawWeather(tft, weather);
@@ -300,7 +349,8 @@ void updateClock() {
 
   const time_t now = time(nullptr);
   if (now < 1600000000) return;
-  const tm *local = localtime(&now);
+  const time_t shifted = now + place.utcOffset;
+  const tm *local = gmtime(&shifted);
   if (local->tm_min == shownMinute) return;
   if (shownMinute < 0) drawWeather(tft, weather);
   shownMinute = local->tm_min;
@@ -315,7 +365,8 @@ void setup() {
   analogWriteRange(255);
   pinMode(BACKLIGHT_PIN, OUTPUT);
   tft.init();
-  EEPROM.begin(1);
+  EEPROM.begin(PLACE_ADDRESS + sizeof(place));
+  EEPROM.get(PLACE_ADDRESS, place);
   if ((EEPROM.read(0) & 0xFC) == FLIP_SAVED) flip = EEPROM.read(0) & 3;
   applyFlip();
   tft.setTextFont(4);
@@ -332,7 +383,7 @@ void setup() {
   });
   if (!wifi.autoConnect(SETUP_SSID, SETUP_PASSWORD)) ESP.restart();
   WiFi.setAutoReconnect(true);
-  configTime(TIMEZONE, "pool.ntp.org");
+  configTime(0, 0, "pool.ntp.org");
 
   server.on("/", HTTP_GET, [] {
     server.sendHeader("Content-Encoding", "gzip");
@@ -341,6 +392,7 @@ void setup() {
   });
   server.on("/text", handleText);
   server.on("/flip", HTTP_POST, handleFlip);
+  server.on("/location", HTTP_POST, handleLocation);
   server.on("/mode", HTTP_POST, handleMode);
   server.on("/checkin", HTTP_POST, handleCheckin);
   server.on("/state", HTTP_GET, handleState);
