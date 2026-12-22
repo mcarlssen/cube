@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Cube display</title>
+<style>
+:root{--case:#e8e7e3;--ink:#1b1b1b;--dim:#6b6a66;--red:#c4261d;--line:#b9b7b1;--step:7rem}
+*{box-sizing:border-box}
+body{margin:0;padding:clamp(1rem,4vw,3.5rem);min-height:100vh;color:var(--ink);font:15px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;
+  background:linear-gradient(#c9ccce,#b4b7b9 62%,#8f8a83 62%,#a39d95)}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.radio{max-width:70rem;margin:auto;padding:1.75rem;border-radius:1.6rem;background:linear-gradient(#f3f2ef,var(--case) 12%,#dddbd6);
+  box-shadow:inset 0 2px 1px #fff,inset 0 -3px 3px #a9a69f,inset 2px 0 2px #fff9,inset -2px 0 2px #b5b2ab,0 2px 3px #0005,0 30px 40px -12px #0007}
+/* tuner */
+.tuner{border-radius:.8rem;overflow:hidden;background:#f6f5f1;box-shadow:0 0 0 2px #222,0 0 0 5px #cfcdc7,0 3px 0 5px #fff,inset 0 0 0 1px #000}
+.columns{display:grid;grid-template-columns:2.4fr 1fr 1fr}
+.heads{border-bottom:1px solid var(--line);background:#f6f5f1}
+.heads button{all:unset;cursor:pointer;padding:.8rem 1.4rem;font-size:.85rem;color:var(--dim)}
+.heads button[aria-pressed=true]{color:var(--red);font-weight:600}
+.heads button:focus-visible{outline:3px solid var(--red);outline-offset:-4px}
+.glass{position:relative;height:19rem;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+.drum{position:relative;overflow:hidden;border-right:1px solid var(--line)}
+.drum:last-of-type{border:0}
+.strip{position:absolute;left:0;right:0;top:50%;transition:transform .28s cubic-bezier(.2,.9,.3,1)}
+.strip>*{position:absolute;left:0;right:0;transform:translateY(-50%)}
+#modes>*{padding-left:1.9rem;font-size:clamp(2.6rem,9vw,6.6rem);font-weight:500;letter-spacing:-.045em;line-height:1;white-space:nowrap}
+.tick{height:1px;background:linear-gradient(90deg,transparent 78%,#8a8882 78%)}
+.tick.major{background:linear-gradient(90deg,transparent 68%,#222 68%)}
+.tick b{position:absolute;right:36%;top:-1.45em;font-weight:500;font-size:1rem;font-variant-numeric:tabular-nums}
+.needle{position:absolute;inset:calc(50% - 1px) 0 auto;height:2px;background:linear-gradient(90deg,var(--red) 1.3rem,#0000 1.3rem 54.5%,var(--red) 54.5%);pointer-events:none}
+.shade{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,#fff0 30%,#fff3 31%,#fff1 44%,#fff0 45%),linear-gradient(#0007,#0001 20%,#0000 42% 60%,#0001 80%,#0007)}
+/* lower panel */
+.panel{display:grid;grid-template-columns:11rem 1fr 12rem;gap:2rem;align-items:center;padding:2rem .4rem 1.6rem}
+.monitor{padding:.8rem;border-radius:.9rem;background:linear-gradient(#2b2b2b,#111);box-shadow:inset 0 1px 1px #666,0 1px 0 #fff,0 3px 5px #0004}
+canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0 0 0 1px #000,0 0 14px #ffb94a22}
+.readout{margin:0 0 1rem;font-size:clamp(1.5rem,3.1vw,2.4rem);font-weight:500;letter-spacing:-.03em;line-height:1.1}
+.readout span{color:#85837d}
+.tray{min-height:5.6rem}
+.grille{height:5.4rem;background:radial-gradient(circle,#24231f 0 .13rem,#fff 0.16rem,#0000 .2rem) 0 0/.72rem .72rem}
+.row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center}
+.tape{flex:1 1 14rem;height:3.5rem;padding:.35rem .8rem;border:0;border-radius:2px;resize:none;color:#fff;font:600 1.1rem/1.35 "Courier New",monospace;letter-spacing:.12em;
+  text-shadow:0 0 2px #fff,0 1px 1px #000;background:linear-gradient(#34383f,#15171b 45%,#22252b);box-shadow:inset 0 1px 0 #6d737d,0 2px 3px #0006}
+.ink{display:grid;justify-items:center;gap:.2rem;font-size:.75rem;color:var(--dim)}
+.ink input{appearance:none;width:2.4rem;height:2.4rem;padding:0;border:3px solid #cfcdc7;border-radius:50%;overflow:hidden;cursor:pointer;box-shadow:0 1px 0 #fff,inset 0 2px 4px #0008}
+.ink input::-webkit-color-swatch-wrapper{padding:0}.ink input::-webkit-color-swatch{border:0;border-radius:50%}
+.key{padding:.8rem 1.2rem;border:0;border-radius:.45rem;cursor:pointer;font-weight:600;color:#fff;background:linear-gradient(#df4338,#b71f17);
+  box-shadow:inset 0 1px 0 #ff9c94,0 4px 0 #7d120c,0 6px 6px #0005}
+.key:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #ff9c94,0 1px 0 #7d120c,0 2px 3px #0005}
+.slot{position:relative;display:block;height:5.4rem;max-width:24rem;cursor:pointer}
+.slot input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.slot::before{content:"";position:absolute;inset:auto 0 0;height:1rem;border-radius:.5rem;background:#0d0d0d;box-shadow:inset 0 3px 4px #000,0 1px 0 #fff}
+.print{position:absolute;left:8%;right:8%;bottom:.5rem;height:4.4rem;padding:.7rem;overflow:hidden;background:linear-gradient(#fff,#f1efe9 80%,#aaa);box-shadow:0 -1px 4px #0004;transition:transform .2s}
+.slot:hover .print{transform:translateY(.35rem)}
+.slot:has(:focus-visible){outline:3px solid var(--red);outline-offset:3px}
+.knobbox{display:grid;justify-items:center;gap:.7rem;color:var(--dim);font-size:.85rem}
+.knob{position:relative;width:10rem;height:10rem;border-radius:50%;cursor:grab;touch-action:none;background:conic-gradient(from 20deg,#3a3a3a,#1a1a1a,#3d3d3d,#181818,#343434,#1a1a1a,#3a3a3a);
+  box-shadow:0 0 0 5px #d3d1cb,0 0 0 6px #aaa79f,0 14px 18px #0007,inset 0 2px 2px #777}
+.knob:active{cursor:grabbing}
+.knob::before{content:"";position:absolute;inset:.65rem;border-radius:50%;background:radial-gradient(circle at 38% 28%,#3b3b3b,#1d1d1d 62%);box-shadow:inset 0 1px 1px #666}
+.dot{position:absolute;inset:0;border-radius:50%}
+.dot::after{content:"";position:absolute;top:1.3rem;left:50%;width:1.05rem;height:1.05rem;margin-left:-.525rem;border-radius:50%;background:#f3f2ee;box-shadow:inset 0 2px 2px #0005}
+/* foot */
+.foot{display:flex;flex-wrap:wrap;gap:1rem 2.4rem;align-items:center;padding:1.2rem .4rem 0;border-top:1px solid #c6c4bd;box-shadow:inset 0 1px 0 #fff}
+.switch{display:flex;gap:.7rem;align-items:center;cursor:pointer}
+.switch input{appearance:none;position:relative;width:3.5rem;height:1.7rem;margin:0;border-radius:.35rem;cursor:pointer;background:#1a1a1a;box-shadow:inset 0 3px 5px #000,0 1px 0 #fff}
+.switch input::after{content:"";position:absolute;top:.15rem;left:.15rem;width:1.55rem;height:1.4rem;border-radius:.25rem;transition:left .14s;
+  background:repeating-linear-gradient(90deg,#f4f3ef 0 3px,#b9b7b0 3px 5px);box-shadow:0 1px 3px #000}
+.switch input:checked::after{left:1.8rem}
+.switch input:checked{background:var(--red)}
+.lamp{display:flex;gap:.6rem;align-items:center;margin-left:auto;min-width:9rem}
+.lamp::before{content:"";width:.8rem;height:.8rem;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c9ffb0,#3da32a 60%);box-shadow:0 0 8px #58d13e,0 0 0 2px #bbb}
+.lamp.bad::before{background:radial-gradient(circle at 35% 30%,#ffc3bd,#d02318 60%);box-shadow:0 0 8px #f2483d,0 0 0 2px #bbb}
+.card{max-width:66rem;margin:1.6rem auto 0;padding:1.1rem 1.5rem;background:#fbfaf5;box-shadow:0 2px 6px #0005}
+.card summary{cursor:pointer;font-weight:600}.card details{margin:.8rem 0}
+.card pre{overflow:auto;padding:.8rem;background:#e9e7df}
+.card a{color:var(--red)}
+#launch .tape{letter-spacing:0;font-size:1rem}#launch label{display:block;margin-bottom:.5rem}
+#modes>.missing{color:#a9a7a0}
+[hidden]{display:none!important}
+@media(max-width:52rem){.radio{padding:1rem}.panel{grid-template-columns:8rem 1fr;gap:1.2rem}.middle{grid-column:1/-1;grid-row:1}.glass{height:14rem}:root{--step:4.6rem}
+  .heads button{padding:.7rem .6rem}#modes>*{padding-left:1.5rem;font-size:clamp(1.8rem,9.4vw,4.4rem)}.knob{width:8.5rem;height:8.5rem}.lamp{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<main class="radio">
+  <h1 hidden>Cube display</h1>
+  <section class="tuner" aria-label="Tuner">
+    <div class="columns heads">
+      <button data-dial="mode" aria-pressed="true">Mode</button>
+      <button data-dial="level" aria-pressed="false">Brightness</button>
+      <button data-dial="size" aria-pressed="false">Text size</button>
+    </div>
+    <div class="columns glass" aria-hidden="true">
+      <div class="drum" data-dial="mode"><div class="strip" id="modes"></div></div>
+      <div class="drum" data-dial="level"><div class="strip" id="levels"></div></div>
+      <div class="drum" data-dial="size"><div class="strip" id="sizes"></div></div>
+      <div class="shade"></div><div class="needle"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="monitor"><canvas id="screen" width="240" height="240" role="img" aria-label="Preview of the cube"></canvas></div>
+    <div class="middle">
+      <p class="readout" id="readout"></p>
+      <div class="tray">
+        <div class="grille" id="grille"></div>
+        <form class="row" id="text" hidden>
+          <textarea class="tape" name="text" maxlength="500" aria-label="Text to show">Hello</textarea>
+          <label class="ink"><input type="color" name="color" value="#ffffff">Text</label>
+          <label class="ink"><input type="color" name="bg" value="#000000">Back</label>
+          <button class="key">Show</button>
+        </form>
+        <div id="launch" hidden>
+          <label for="command">Run this in Terminal on your Mac, then leave it open:</label>
+          <div class="row"><input class="tape" id="command" readonly><button class="key" id="copy">Copy</button></div>
+        </div>
+        <label class="slot" id="picture" hidden><span class="print">Insert a picture</span>
+          <input type="file" id="image" accept="image/*" aria-label="Choose a picture"></label>
+      </div>
+    </div>
+    <div class="knobbox">
+      <div class="knob" id="knob" role="slider" tabindex="0"><div class="dot" id="dot"></div></div>
+      <span id="knoblabel"></span>
+    </div>
+  </section>
+
+  <section class="foot">
+    <label class="switch"><input type="checkbox" id="horizontal">Flip horizontally</label>
+    <label class="switch"><input type="checkbox" id="vertical">Flip vertically</label>
+    <span class="lamp" id="status" role="status">Ready</span>
+  </section>
+</main>
+<aside class="card"><details id="help"><summary>Instruction manual</summary>
+
+<details><summary>Using this page</summary>
+<ul>
+<li><b>Text</b>: up to 500 bytes, plain English characters only. Long lines wrap; text that is too tall is cut off.</li>
+<li><b>Image</b>: any picture your browser can open. It is scaled to fit 240&times;240. GIFs show one frame.</li>
+<li><b>Clock and weather</b>: shown at power-up. Weather updates every 15 minutes. The screen dims from 5 PM to 7 AM.</li>
+<li><b>Campfire</b>: runs on the cube until you choose something else.</li>
+<li><b>Brightness</b>: resets to full after a restart. At 0 the screen is dark.</li>
+<li><b>Orientation</b>: saved across restarts. Flipping while showing text or a picture returns to the clock.</li>
+</ul></details>
+
+<details><summary>Spotify and Blackbox</summary>
+<p>These stations are drawn by scripts on your Mac. Start one or both in Terminal and leave them open:</p>
+<pre>~/github/oled-display/player.py HOST
+~/github/oled-display/blackbox.py HOST</pre>
+<p>A script takes the screen when it starts. After that, the dial decides what is shown, and scripts that aren't selected wait quietly. A station is grey on the dial when its script isn't running. Press Ctrl+C in Terminal to stop one.</p>
+</details>
+
+<details><summary>Control it from scripts</summary>
+<pre>curl http://HOST/text --data-urlencode 'text=Hello' \
+  -d size=2 -d color=ffffff -d bg=000000
+curl http://HOST/brightness -d level=128
+curl http://HOST/flip -d horizontal=0 -d vertical=1
+curl http://HOST/mode -d name=campfire
+curl http://HOST/state</pre>
+<p>Modes are clock, campfire, spotify and blackbox. Size is 1 to 6 and brightness is 0 to 255. Images are raw 240-pixel rows of big-endian RGB565. Add <code>?y=</code> to replace only the rows from there down.</p>
+<pre>ffmpeg -i in.png -vf scale=240:240 -frames:v 1 \
+  -pix_fmt rgb565be -f rawvideo out.raw
+curl http://HOST/image -F image=@out.raw</pre>
+</details>
+
+<details><summary>Wi-Fi, updates and problems</summary>
+<ul>
+<li><b>New Wi-Fi network</b>: if the cube can't connect, it opens a hotspot called <code>CubeSetup</code>, password <code>cubesetup</code>. Join it and open <code>192.168.4.1</code>. Only 2.4 GHz networks work.</li>
+<li><b>Lost its address</b>: unplug it and plug it back in. The address shows for 5 seconds at startup.</li>
+<li><b>Firmware</b>: upload a <code>.bin.gz</code> file made for this cube below, and keep it powered until it restarts. The wrong file can stop it from starting.</li>
+<li><b>Security</b>: there is no password. Anyone on your network can control or update the cube.</li>
+</ul></details>
+</details>
+<p><a href="/update">Update firmware</a></p></aside>
+
+<script>
+const $ = id => document.getElementById(id);
+const MODES = ['Clock', 'Campfire', 'Text', 'Picture', 'Spotify', 'Blackbox'];
+const SCRIPTS = {Spotify: 'player.py', Blackbox: 'blackbox.py'};
+const device = {mode: null, level: null};  // what the cube last reported
+const dials = {
+  mode: {label: 'Mode', value: 0, max: 5, degrees: 50, text: value => MODES[value]},
+  level: {label: 'Brightness', value: 100, max: 100, degrees: 2.7, text: value => value + '%'},
+  size: {label: 'Text size', value: 2, min: 1, max: 6, degrees: 45, text: value => String(value)},
+};
+let active = 'mode', picture = null, touchedAt = 0;
+
+const say = (message, bad) => { $('status').textContent = message; $('status').classList.toggle('bad', !!bad); };
+async function send(url, body) {
+  try {
+    const response = await fetch(url, {method: 'POST', body});
+    say(response.ok ? 'Done' : (await response.text()).trim(), !response.ok);
+    return response.ok;
+  } catch { say('Cube not answering', true); }
+}
+const timers = {};
+const later = (name, wait, run) => { clearTimeout(timers[name]); timers[name] = setTimeout(run, wait); };
+
+MODES.forEach((name, i) => $('modes').insertAdjacentHTML('beforeend', `<div style="top:calc(${i} * var(--step))">${name}</div>`));
+for (let i = 0; i <= 100; i += 2) $('levels').insertAdjacentHTML('beforeend',
+  `<div class="tick ${i % 10 ? '' : 'major'}" style="top:${i * 6}px">${i % 10 ? '' : `<b>${i}</b>`}</div>`);
+for (let i = 4; i <= 24; i++) $('sizes').insertAdjacentHTML('beforeend',
+  `<div class="tick ${i % 4 ? '' : 'major'}" style="top:${i * 16}px">${i % 4 ? '' : `<b>${i / 4}</b>`}</div>`);
+
+function show() {
+  const {mode, level, size} = dials, dial = dials[active];
+  $('modes').style.transform = `translateY(calc(${-mode.value} * var(--step)))`;
+  $('levels').style.transform = `translateY(${-level.value * 6}px)`;
+  $('sizes').style.transform = `translateY(${-size.value * 64}px)`;
+  document.querySelectorAll('.heads button').forEach(b => b.setAttribute('aria-pressed', b.dataset.dial === active));
+  $('dot').style.transform = `rotate(${(dial.value - (dial.min || 0)) * dial.degrees - 135}deg)`;
+  $('knoblabel').textContent = dial.label;
+  const knob = {label: dial.label, valuemin: dial.min || 0, valuemax: dial.max, valuenow: dial.value, valuetext: dial.text(dial.value)};
+  for (const key in knob) $('knob').setAttribute('aria-' + key, knob[key]);
+  const name = MODES[mode.value], script = SCRIPTS[name], missing = script && !device[name.toLowerCase()];
+  $('readout').innerHTML = missing ? `${name} <span>is not running</span>`
+    : name.toLowerCase() === device.mode ? `${name} <span>at</span> ${level.value}%` : `${name} <span>is not on the cube yet</span>`;
+  [...$('modes').children].forEach(row => row.classList.toggle('missing', SCRIPTS[row.textContent] !== undefined && !device[row.textContent.toLowerCase()]));
+  $('launch').hidden = !missing;
+  if (missing) $('command').value = `~/github/oled-display/${script} ${location.host}`;
+  $('text').hidden = mode.value !== 2;
+  $('picture').hidden = mode.value !== 3;
+  $('grille').hidden = mode.value === 2 || mode.value === 3 || missing;
+  $('screen').style.filter = `brightness(${level.value}%)`;
+  draw();
+}
+const showText = () => {
+  const form = new URLSearchParams(new FormData($('text')));
+  form.set('size', dials.size.value);
+  apply('text', '/text', form);
+};
+async function apply(name, url, body) {
+  touchedAt = Date.now();
+  if (await send(url, body)) device.mode = name;
+  show();
+}
+const setMode = name => apply(name, '/mode', new URLSearchParams({name}));
+function turn(name, value) {
+  const dial = dials[name];
+  value = Math.max(dial.min || 0, Math.min(dial.max, Math.round(value)));
+  if (value === dial.value) return;
+  dial.value = value;
+  touchedAt = Date.now();
+  show();
+  if (name === 'level') later('level', 150, () => send('/brightness', new URLSearchParams({level: Math.round(value * 2.55)})));
+  if (name === 'mode') later('mode', 500, () => value !== 2 && value !== 3 && setMode(MODES[value].toLowerCase()));
+  if (name === 'size') later('size', 500, () => device.mode === 'text' && dials.mode.value === 2 && showText());
+}
+const select = name => { active = name; show(); };
+
+document.querySelectorAll('.heads button').forEach(b => b.onclick = () => select(b.dataset.dial));
+document.querySelectorAll('.drum').forEach(drum => {
+  const name = drum.dataset.dial;
+  drum.onpointerdown = down => {
+    select(name);
+    drum.setPointerCapture(down.pointerId);
+    const from = dials[name].value, pixels = {mode: $('modes').children[1].offsetTop, level: 6, size: 64}[name];
+    drum.onpointermove = move => turn(name, from + (down.clientY - move.clientY) / pixels);
+  };
+  drum.onpointerup = drum.onpointercancel = () => drum.onpointermove = null;
+});
+$('knob').onpointerdown = down => {
+  const box = $('knob').getBoundingClientRect(), dial = dials[active];
+  const angle = e => Math.atan2(e.clientY - box.top - box.height / 2, e.clientX - box.left - box.width / 2) * 180 / Math.PI;
+  let last = angle(down), turned = 0;
+  const from = dial.value;
+  $('knob').setPointerCapture(down.pointerId);
+  $('knob').onpointermove = move => {
+    const now = angle(move);
+    turned += (now - last + 540) % 360 - 180;
+    last = now;
+    turn(active, from + turned / dial.degrees);
+  };
+};
+$('knob').onpointerup = $('knob').onpointercancel = () => $('knob').onpointermove = null;
+$('knob').onkeydown = event => {
+  const dial = dials[active], big = active === 'level' ? 10 : 1;
+  const to = {ArrowUp: dial.value + 1, ArrowRight: dial.value + 1, ArrowDown: dial.value - 1, ArrowLeft: dial.value - 1,
+    PageUp: dial.value + big, PageDown: dial.value - big, Home: 0, End: dial.max}[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  turn(active, to);
+};
+
+$('text').onsubmit = event => { event.preventDefault(); showText(); };
+$('text').oninput = draw;
+$('image').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); } catch { return say('Cannot open that picture', true); }
+  picture = Object.assign(document.createElement('canvas'), {width: 240, height: 240});
+  const context = picture.getContext('2d'), scale = 240 / Math.max(bitmap.width, bitmap.height);
+  const width = bitmap.width * scale, height = bitmap.height * scale;
+  context.drawImage(bitmap, (240 - width) / 2, (240 - height) / 2, width, height);
+  draw();
+  const rgba = context.getImageData(0, 0, 240, 240).data, pixels = new DataView(new ArrayBuffer(115200));
+  for (let i = 0; i < 57600; i++) pixels.setUint16(i * 2, rgba[i * 4] >> 3 << 11 | rgba[i * 4 + 1] >> 2 << 5 | rgba[i * 4 + 2] >> 3);
+  const form = new FormData();
+  form.append('image', new Blob([pixels]), 'image.raw');
+  apply('picture', '/image', form);
+  event.target.value = '';
+};
+const flips = ['horizontal', 'vertical'];
+flips.forEach(id => $(id).onchange = () => {
+  send('/flip', new URLSearchParams(flips.map(name => [name, $(name).checked ? 1 : 0])));
+});
+$('copy').onclick = () => {
+  $('command').select();
+  say(document.execCommand('copy') ? 'Command copied' : 'Press Cmd+C to copy');
+};
+let lampFor = '';
+async function poll() {
+  const askedAt = Date.now();
+  try {
+    const state = await (await fetch('/state')).json();
+    if (touchedAt > askedAt - 1500) return;
+    const level = Math.round(state.level / 2.55);
+    if (state.mode !== device.mode) dials.mode.value = MODES.findIndex(name => name.toLowerCase() === state.mode);
+    if (level !== device.level) dials.level.value = level;
+    Object.assign(device, state, {level});
+    flips.forEach(id => $(id).checked = state[id]);
+    const stopped = state[device.mode] === false;
+    const lamp = stopped ? MODES.find(name => name.toLowerCase() === device.mode) + ' is not running' : 'Connected';
+    if (lamp !== lampFor) say(lampFor = lamp, stopped);
+    show();
+  } catch { say(lampFor = 'Cube not answering', true); }
+}
+(async function follow() {
+  if (!document.hidden) await poll();
+  setTimeout(follow, 2000);
+})();
+
+const heat = Array.from({length: 28}, () => new Array(40).fill(0));
+function draw() {
+  const c = $('screen').getContext('2d'), mode = dials.mode.value;
+  c.fillStyle = '#000'; c.fillRect(0, 0, 240, 240);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (mode === 0) {
+    const now = new Date(), hour = (now.getHours() + 11) % 12 + 1;
+    c.font = 'bold 74px "DIN Condensed","Arial Narrow",Arial';
+    c.textAlign = 'right'; c.fillStyle = '#f5465f'; c.fillText(hour, 108, 172);
+    c.textAlign = 'center'; c.fillStyle = '#d7ebfa'; c.fillText(':', 120, 168);
+    c.textAlign = 'left'; c.fillStyle = '#f5be28'; c.fillText(String(now.getMinutes()).padStart(2, '0'), 132, 172);
+    if (device.temperature !== undefined) {
+      c.fillStyle = device.code > 1 ? '#def0fc' : '#ee7850';
+      const parts = device.code > 1 ? [[52, 74, 18], [74, 56, 22], [98, 74, 18]] : [[78, 62, 28]];
+      parts.forEach(([x, y, radius]) => { c.beginPath(); c.arc(x, y, radius, 0, 7); c.fill(); });
+      c.fillStyle = '#fff'; c.font = '200 52px "Helvetica Neue",Arial'; c.fillText(device.temperature + '°', 126, 64);
+    }
+  } else if (mode === 1) {
+    c.font = 'bold 9px Menlo,monospace';
+    heat.forEach((row, y) => row.forEach((v, x) => {
+      if (v <= 18) return;
+      const [glyph, color] = v > 205 ? ['#', '#fff3d6'] : v > 145 ? ['%', '#ffaa00'] : v > 95 ? ['*', '#de8e00'] : v > 50 ? ['+', '#de2a29'] : [':', '#8c8d8c'];
+      c.fillStyle = color; c.fillText(glyph, x * 6 + 3, y * 8 + 8);
+    }));
+  } else if (mode === 2) {
+    const form = $('text').elements, size = dials.size.value * 24;
+    c.fillStyle = form.bg.value; c.fillRect(0, 0, 240, 240);
+    c.fillStyle = form.color.value; c.font = `${size}px Arial`;
+    const lines = form.text.value.split('\n').flatMap(line => line.split(' ').reduce((out, word) => {
+      const joined = out.length ? out.at(-1) + ' ' + word : word;
+      if (out.length && c.measureText(joined).width <= 240) out[out.length - 1] = joined; else out.push(word);
+      return out;
+    }, []));
+    lines.forEach((line, i) => c.fillText(line, 120, 120 + (i - (lines.length - 1) / 2) * size * 1.1));
+  } else if (mode === 3) {
+    if (picture) c.drawImage(picture, 0, 0);
+  } else {
+    const name = MODES[mode], running = device[name.toLowerCase()];
+    c.fillStyle = running ? '#fff' : '#8a8a8a'; c.font = 'bold 38px "Helvetica Neue",Arial'; c.fillText(name, 120, 104);
+    c.fillStyle = running ? '#30d158' : '#ffb300'; c.font = '22px "Helvetica Neue",Arial'; c.fillText(running ? 'Running' : 'Not running', 120, 146);
+  }
+}
+function burn() {
+  const random = n => Math.floor(Math.random() * n);
+  heat[27] = heat[27].map((_, x) => Math.abs(x - 19.5) < 9 ? 255 - Math.abs(x - 19.5) * 9 - random(40) : 0);
+  for (let y = 0; y < 27; y++) {
+    const drift = random(3) - 1;
+    for (let x = 0; x < 40; x++) heat[y][x] = Math.max(0, (heat[y + 1][x + drift + random(3) - 1] || 0) - random(12 + Math.abs(x - 19.5) * 2));
+  }
+}
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+for (let i = 0; i < 40; i++) burn();
+setInterval(() => { if (dials.mode.value === 1 && !still) { burn(); draw(); } }, 90);
+setInterval(() => dials.mode.value === 0 && draw(), 5000);
+document.querySelectorAll('.card pre').forEach(pre => pre.textContent = pre.textContent.replaceAll('HOST', location.host || '192.168.43.84'));
+show();
+</script>
+</html>
