@@ -74,6 +74,7 @@ curl http://<cube-ip>/mode -d name=clock        # or campfire, spotify, blackbox
 curl http://<cube-ip>/text --data-urlencode 'text=Hello' -d size=2 -d color=ffffff -d bg=000000
 curl http://<cube-ip>/brightness -d level=128   # 0 to 255
 curl http://<cube-ip>/flip -d horizontal=0 -d vertical=1
+curl http://<cube-ip>/warm -d on=0             # stop warming the colors at night
 curl http://<cube-ip>/location -d latitude=51.51 -d longitude=-0.13
 curl http://<cube-ip>/state
 ```
@@ -95,6 +96,7 @@ To add a station of your own, write a function that returns a 240×240 Pillow im
 | --- | --- |
 | `src/main.cpp` | Firmware: Wi-Fi, web server and stations |
 | `src/clock.h`, `src/fire.h` | Clock and campfire drawing |
+| `src/warmth.h` | Shifts the colors from 6500K to 3500K around sunset, from the sun's height in your town; `test_warmth.cpp` checks it |
 | `page.html` | Control page; the build compresses it into the firmware |
 | `make_assets.py` | Redraws the clock's digits and icons into `src/assets.h` (macOS only) |
 | `make_stopped.py` | Redraws `stopped.png`, the turntable shown when Spotify is stopped (macOS only) |

@@ -8,6 +8,7 @@
 //   curl http://<ip>/mode -d name=clock   (or campfire, spotify, blackbox, claude)
 //   curl http://<ip>/state
 //   curl http://<ip>/flip -d horizontal=0 -d vertical=1   (remembered across restarts)
+//   curl http://<ip>/warm -d on=0   (stop warming the colors at night; remembered across restarts)
 //   curl http://<ip>/location -d latitude=51.51 -d longitude=-0.13   (remembered across restarts)
 //
 // Update: gzip -9 the build's firmware.bin and upload the .gz at /update.
@@ -23,10 +24,11 @@
 #include "clock.h"
 #include "fire.h"
 #include "page.h"
+#include "warmth.h"
 
 constexpr int SIZE = 240;
 constexpr uint8_t BACKLIGHT_PIN = 5;
-constexpr uint8_t FLIP_HORIZONTAL = 1, FLIP_VERTICAL = 2, FLIP_SAVED = 0xA0;
+constexpr uint8_t FLIP_HORIZONTAL = 1, FLIP_VERTICAL = 2, NEVER_WARM = 4, SETTINGS_SAVED = 0xA0;
 constexpr uint32_t PLACE_SAVED = 0x43554245;
 constexpr int PLACE_ADDRESS = 4;
 constexpr uint32_t WEATHER_INTERVAL_MS = 15 * 60 * 1000;
@@ -36,7 +38,21 @@ constexpr int NIGHT_BRIGHTNESS = 25;
 constexpr char SETUP_SSID[] = "CubeSetup";
 constexpr char SETUP_PASSWORD[] = "cubesetup";
 
-TFT_eSPI tft;
+int warmth = 0;
+
+// Images arrive with their bytes swapped, and are warmed in place.
+struct Screen : TFT_eSPI {
+  void pushImage(int x, int y, int width, int height, uint16_t *pixels) {
+    if (warmth) {
+      for (int i = 0; i < width * height; i++) {
+        pixels[i] = __builtin_bswap16(warmColor(__builtin_bswap16(pixels[i]), warmth));
+      }
+    }
+    TFT_eSPI::pushImage(x, y, width, height, pixels);
+  }
+};
+
+Screen tft;
 ESP8266WebServer server(80);
 ESP8266HTTPUpdateServer updater;
 
@@ -68,7 +84,7 @@ bool weatherDue = true;
 Weather weather;
 int brightness = 255;
 int shownMinute;
-uint8_t flip = 0;
+uint8_t settings = 0;
 
 void setBacklight(int level) { analogWrite(BACKLIGHT_PIN, 255 - level); }
 
@@ -116,6 +132,8 @@ size_t lineLength(const String &text, size_t start) {
 
 void showText(String text, int size, uint16_t color, uint16_t background) {
   text.replace("\r", "");
+  color = warmColor(color, warmth);
+  background = warmColor(background, warmth);
   tft.setTextSize(constrain(size, 1, 6));
   tft.setTextColor(color, background);
   const int lineHeight = tft.fontHeight();
@@ -184,10 +202,10 @@ void handleBrightness() {
 
 void applyFlip() {
   // Rotation 2 selects the panel memory offset that a vertical flip needs.
-  tft.setRotation(flip & FLIP_VERTICAL ? 2 : 0);
+  tft.setRotation(settings & FLIP_VERTICAL ? 2 : 0);
   tft.writecommand(TFT_MADCTL);
-  tft.writedata(TFT_MAD_COLOR_ORDER | (flip & FLIP_HORIZONTAL ? TFT_MAD_MX : 0) |
-                (flip & FLIP_VERTICAL ? TFT_MAD_MY : 0));
+  tft.writedata(TFT_MAD_COLOR_ORDER | (settings & FLIP_HORIZONTAL ? TFT_MAD_MX : 0) |
+                (settings & FLIP_VERTICAL ? TFT_MAD_MY : 0));
 }
 
 void startFire() {
@@ -203,7 +221,7 @@ void drawFire() {
       const Fire::Cell cell = fire.cell(x, y);
       if (cell.glyph == drawn[y][x].glyph && cell.color == drawn[y][x].color) continue;
       if (cell.glyph == ' ') tft.fillRect(x * 6, y * 8, 6, 8, TFT_BLACK);
-      else tft.drawChar(x * 6, y * 8, cell.glyph, cell.color, TFT_BLACK, 1);
+      else tft.drawChar(x * 6, y * 8, cell.glyph, warmColor(cell.color, warmth), TFT_BLACK, 1);
       drawn[y][x] = cell;
     }
   }
@@ -281,8 +299,9 @@ void handleCheckin() {
 void handleState() {
   String json = String("{\"mode\":\"") + MODE_NAMES[mode] + "\",\"version\":" + FIRMWARE_VERSION + ",\"level\":" + brightness;
   json += String(",\"located\":") + (place.saved == PLACE_SAVED ? "true" : "false");
-  json += String(",\"horizontal\":") + (flip & FLIP_HORIZONTAL ? "true" : "false");
-  json += String(",\"vertical\":") + (flip & FLIP_VERTICAL ? "true" : "false");
+  json += String(",\"horizontal\":") + (settings & FLIP_HORIZONTAL ? "true" : "false");
+  json += String(",\"vertical\":") + (settings & FLIP_VERTICAL ? "true" : "false");
+  json += String(",\"warm\":") + (settings & NEVER_WARM ? "false" : "true") + ",\"warmth\":" + warmth * 100 / WARMTH_STEPS;
   json += String(",\"spotify\":") + (isRunning(SPOTIFY) ? "true" : "false");
   json += String(",\"blackbox\":") + (isRunning(BLACKBOX) ? "true" : "false");
   json += String(",\"claude\":") + (isRunning(CLAUDE) ? "true" : "false");
@@ -290,11 +309,36 @@ void handleState() {
   server.send(200, "application/json", json + "}\n");
 }
 
-void handleFlip() {
-  flip = (server.arg("horizontal") == "1" ? FLIP_HORIZONTAL : 0) |
-         (server.arg("vertical") == "1" ? FLIP_VERTICAL : 0);
-  EEPROM.write(0, FLIP_SAVED | flip);
+void saveSettings() {
+  EEPROM.write(0, SETTINGS_SAVED | settings);
   EEPROM.commit();
+}
+
+// Text and pictures aren't kept, so they change the next time they are sent.
+void updateWarmth() {
+  const time_t now = time(nullptr);
+  const bool tracking = !(settings & NEVER_WARM) && place.saved == PLACE_SAVED && now >= 1600000000;
+  const int next = tracking ? warmthAt(sunElevation(now, place.latitude, place.longitude)) : 0;
+  if (next == warmth) return;
+  warmth = next;
+  shownMinute = -1;
+  memset(drawn, 0, sizeof(drawn));
+  epoch++;
+  noticeShown = false;
+}
+
+void handleWarm() {
+  if (!server.hasArg("on")) return server.send(400, "text/plain", "on is required\n");
+  settings = (settings & ~NEVER_WARM) | (server.arg("on") == "1" ? 0 : NEVER_WARM);
+  saveSettings();
+  updateWarmth();
+  server.send(200, "text/plain", "ok\n");
+}
+
+void handleFlip() {
+  settings = (settings & NEVER_WARM) | (server.arg("horizontal") == "1" ? FLIP_HORIZONTAL : 0) |
+             (server.arg("vertical") == "1" ? FLIP_VERTICAL : 0);
+  saveSettings();
   applyFlip();
   restartMode();
   server.send(200, "text/plain", "ok\n");
@@ -369,7 +413,7 @@ void setup() {
   tft.init();
   EEPROM.begin(PLACE_ADDRESS + sizeof(place));
   EEPROM.get(PLACE_ADDRESS, place);
-  if ((EEPROM.read(0) & 0xFC) == FLIP_SAVED) flip = EEPROM.read(0) & 3;
+  if ((EEPROM.read(0) & 0xF8) == SETTINGS_SAVED) settings = EEPROM.read(0) & 7;
   applyFlip();
   tft.setTextFont(4);
   tft.setTextDatum(TC_DATUM);
@@ -394,6 +438,7 @@ void setup() {
   });
   server.on("/text", handleText);
   server.on("/flip", HTTP_POST, handleFlip);
+  server.on("/warm", HTTP_POST, handleWarm);
   server.on("/location", HTTP_POST, handleLocation);
   server.on("/mode", HTTP_POST, handleMode);
   server.on("/checkin", HTTP_POST, handleCheckin);
@@ -408,8 +453,12 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t lastFrame;
+  static uint32_t lastFrame, warmthCheckedAt;
   server.handleClient();
+  if (millis() - warmthCheckedAt >= 5000) {
+    warmthCheckedAt = millis();
+    updateWarmth();
+  }
   if (mode == CLOCK) updateClock();
   if (isStation(mode) && !noticeShown && !isRunning(mode)) showStationNotice();
   if (mode == CAMPFIRE && millis() - lastFrame >= 70) {

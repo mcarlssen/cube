@@ -133,6 +133,7 @@ canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0
   <section class="foot">
     <label class="switch"><input type="checkbox" id="horizontal">Flip horizontally</label>
     <label class="switch"><input type="checkbox" id="vertical">Flip vertically</label>
+    <label class="switch"><input type="checkbox" id="warm">Warm at night</label>
     <span class="lamp" id="status" role="status">Ready</span>
   </section>
 </main>
@@ -154,6 +155,7 @@ canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0
 <li><b>Campfire</b>: runs on the cube until you choose something else.</li>
 <li><b>Brightness</b>: resets to full after a restart. At 0 the screen is dark.</li>
 <li><b>Orientation</b>: saved across restarts. Flipping while showing text or a picture returns to the clock.</li>
+<li><b>Warm at night</b>: colors shift gradually from 6500K to 3500K around sunset in your town, and back around sunrise. Text and pictures already showing change the next time you send them.</li>
 </ul></details>
 
 <details><summary>Spotify, Blackbox and Claude</summary>
@@ -170,6 +172,7 @@ canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0
   -d size=2 -d color=ffffff -d bg=000000
 curl http://HOST/brightness -d level=128
 curl http://HOST/flip -d horizontal=0 -d vertical=1
+curl http://HOST/warm -d on=0
 curl http://HOST/mode -d name=campfire
 curl http://HOST/location -d latitude=51.51 -d longitude=-0.13
 curl http://HOST/state</pre>
@@ -320,6 +323,7 @@ const flips = ['horizontal', 'vertical'];
 flips.forEach(id => $(id).onchange = () => {
   send('/flip', new URLSearchParams(flips.map(name => [name, $(name).checked ? 1 : 0])));
 });
+$('warm').onchange = () => send('/warm', new URLSearchParams({on: $('warm').checked ? 1 : 0}));
 $('copy').onclick = () => {
   $('command').select();
   say(document.execCommand('copy') ? 'Command copied' : 'Press Cmd+C to copy');
@@ -400,6 +404,7 @@ async function poll() {
     if (level !== device.level) dials.level.value = level;
     Object.assign(device, state, {level});
     flips.forEach(id => $(id).checked = state[id]);
+    $('warm').checked = state.warm;
     $('located').textContent = state.located ? 'Your town is set. To change it, search for another.' : 'Choose your town to start the clock and weather.';
     if (firstPoll && !state.located) $('setup').open = true;
     if (firstPoll) checkForUpdate();
