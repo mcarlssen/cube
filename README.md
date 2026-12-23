@@ -56,7 +56,7 @@ These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs th
 
 `player.py` and `blackbox.py` take the screen when they start. After that the dial decides, so you can run them all and switch between them.
 
-- `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is stopped or closed, the cube shows a "Stopped" screen.
+- `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format.
 - `claude.py` waits in the background. When a Claude Code session needs your permission or an answer, it takes the screen for up to a minute. When a task longer than 30 seconds finishes or fails, it takes the screen for 10 seconds. Then the cube returns to the previous station, or to the clock if it was showing text or a picture.
 

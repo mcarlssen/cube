@@ -7,6 +7,7 @@
 import io
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy
@@ -17,6 +18,7 @@ import cube
 from cube import SIZE
 
 MARGIN = 14
+STOPPED_AFTER = 10  # seconds paused; Spotify itself reports "paused", not "stopped"
 GREEN = (30, 215, 96)
 GREY = (190, 190, 190)
 
@@ -115,12 +117,16 @@ def stopped_screen():
 
 def player():
     """Return a function that draws the current frame, fetching art only when the track changes."""
-    shown = background = None
+    shown = background = paused_at = None
 
     def frame():
-        nonlocal shown, background
+        nonlocal shown, background, paused_at
         track = now_playing()
-        if track is None:
+        if track is None or track["playing"]:
+            paused_at = None
+        elif paused_at is None:
+            paused_at = time.monotonic()
+        if track is None or paused_at is not None and time.monotonic() - paused_at >= STOPPED_AFTER:
             return stopped_screen()
         identity = (track["title"], track["artist"], track["album"], track["art"])
         if identity != shown:
