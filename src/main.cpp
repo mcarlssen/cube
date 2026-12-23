@@ -71,6 +71,7 @@ Mode mode = CLOCK;
 uint32_t epoch;  // changes whenever a station script must redraw the whole screen
 uint32_t checkedInAt[MODE_COUNT];
 bool noticeShown = false;
+bool updating = false;
 bool imageAccepted;
 
 struct Place {
@@ -405,6 +406,13 @@ void updateClock() {
   setBacklight(night ? min(brightness, NIGHT_BRIGHTNESS) : brightness);
 }
 
+// Drawn before the upload because the bootloader, which installs it, can't use the screen.
+void showUpdating() {
+  updating = true;
+  setBacklight(255);
+  showText("Updating firmware\n\nDO NOT UNPLUG\n\nScreen goes dark\nbefore it restarts", 1, TFT_WHITE, TFT_BLACK);
+}
+
 void setup() {
   srand(ESP.random());
   epoch = ESP.random() & 0xFFFFFF;
@@ -446,6 +454,7 @@ void setup() {
   server.on("/brightness", handleBrightness);
   server.on("/image", HTTP_POST, handleImage, receiveImage);
   updater.setup(&server);
+  Update.onStart(showUpdating);
   server.begin();
   showText("Ready\n" + WiFi.localIP().toString(), 1, TFT_WHITE, TFT_BLACK);
   delay(5000);
@@ -455,6 +464,10 @@ void setup() {
 void loop() {
   static uint32_t lastFrame, warmthCheckedAt;
   server.handleClient();
+  if (updating && !Update.isRunning()) {  // a successful update restarts instead
+    updating = false;
+    restartMode();
+  }
   if (millis() - warmthCheckedAt >= 5000) {
     warmthCheckedAt = millis();
     updateWarmth();
