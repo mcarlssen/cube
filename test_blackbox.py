@@ -6,9 +6,11 @@
 import sys
 from datetime import datetime, timedelta
 
-from PIL import Image
+import numpy
+from PIL import Image, ImageChops
 
 from blackbox import elapsed, parse, render
+from levels import BAR_SECONDS, BARS, MAC, YOU, History, height
 
 LOG = """\
 2026-12-18T19:30:00Z [INFO] [app] launched
@@ -48,10 +50,29 @@ for expected, (status, _) in cases:
 assert cases[8][1][0]["note"] == "Transcript failed"
 assert elapsed(cases[4][1][0]["started"], cases[4][1][1]) == "1:19:31"
 
+assert height(numpy.zeros(960, "f4")) == height(numpy.zeros(0, "f4")) == 0
+assert height(numpy.ones(960, "f4")) == 1
+assert 0.4 < height(numpy.full(960, 10 ** (-36 / 20), "f4")) < 0.6
+
+history = History()
+for i in range(500):
+    history.record(YOU, 0.9 if i == 499 else 0.2, i * BAR_SECONDS)
+    history.record(YOU, 0.1, i * BAR_SECONDS)
+history.record(MAC, 0.5, 498 * BAR_SECONDS)
+assert history.recent(500 * BAR_SECONDS)[-3:] == [(0.2, 0), (0.2, 0.5), (0.9, 0)]
+assert len(history.recent(500 * BAR_SECONDS)) == BARS and len(history.slices) <= 2 * BARS + 1
+assert history.recent(9999)[-1] == (0, 0)
+
+speech = [(abs(numpy.sin(i / 3)) * (i < 26), abs(numpy.sin(i / 2)) * (i > 20)) for i in range(BARS)]
+live = cases[4][1]
+moved = ImageChops.difference(render(*live, speech), render(*live, [(0, 0)] * BARS)).getbbox()
+assert 115 <= moved[1] and moved[3] <= 185, moved  # few rows, so the cube can keep up
+
 if len(sys.argv) > 1:
     chosen = [cases[i][1] for i in (4, 6, 5, 7, 8, 9)]
     sheet = Image.new("RGB", (250 * 3, 250 * 2), "gray")
     for i, (status, now) in enumerate(chosen):
         sheet.paste(render(status, now), (i % 3 * 250 + 5, i // 3 * 250 + 5))
+    sheet.paste(render(*live, speech), (5, 5))
     sheet.save(sys.argv[1])
 print("ok")

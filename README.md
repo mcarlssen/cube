@@ -11,7 +11,7 @@ Custom firmware for the GeekMagic HelloCubic-Lite, a small desk clock with an ES
 | Text | Your message, in any size and color | No |
 | Picture | Any image your browser can open | No |
 | Spotify | Album art, track, artist and playhead | `player.py` |
-| Blackbox | Recording state and timer for [Blackbox](https://github.com/tenequm/blackbox) | `blackbox.py` |
+| Blackbox | Recording state, timer and live sound levels for [Blackbox](https://github.com/tenequm/blackbox) | `blackbox.py` |
 | Claude | What your Claude Code sessions are doing, with alerts | `claude.py` |
 
 The cube serves its own control page:
@@ -57,7 +57,7 @@ These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs th
 `player.py` and `blackbox.py` take the screen when they start. After that the dial decides, so you can run them all and switch between them.
 
 - `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, the cube shows a "Stopped" screen.
-- `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format.
+- `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format. While Blackbox records, green bars show your microphone and blue bars show the Mac's audio. The script measures these itself, so they don't prove that Blackbox is saving sound, and your bars still move when you mute yourself in the call app. The first recording asks for the Screen & System Audio Recording and Microphone permissions for Terminal; restart the script after you allow them. This needs macOS 15 or later. Only loudness is measured, and no audio is kept.
 - `claude.py` waits in the background. When a Claude Code session needs your permission or an answer, it takes the screen for up to a minute. When a task longer than 30 seconds finishes or fails, it takes the screen for 10 seconds. Then the cube returns to the previous station, or to the clock if it was showing text or a picture.
 
 ### Set up the Claude station
@@ -101,6 +101,7 @@ To add a station of your own, write a function that returns a 240×240 Pillow im
 | `make_assets.py` | Redraws the clock's digits and icons into `src/assets.h` (macOS only) |
 | `make_stopped.py` | Redraws `stopped.png`, the turntable shown when Spotify is stopped (macOS only) |
 | `release.sh` | Builds the next version into `firmware/` |
+| `levels.py` | Measures the microphone and Mac audio for the Blackbox station |
 | `cube.py` | Shared by the Mac scripts to send frames |
 
 Temperatures are in Fahrenheit, the clock is 12-hour, and it dims from 5 PM to 7 AM. To change these, edit `src/main.cpp` and `src/clock.h`.

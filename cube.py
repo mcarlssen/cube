@@ -36,7 +36,7 @@ def select(host, station):
     return check_in(host, station)
 
 
-def run(host, station, frame, alert=None):
+def run(host, station, frame, alert=None, interval=1):
     """Keep the cube showing whatever frame() returns while the station is selected.
 
     Without alert, the station is selected at launch. With it, the station takes the screen when
@@ -79,13 +79,13 @@ def run(host, station, frame, alert=None):
             print(error, file=sys.stderr)
             shown = None
             time.sleep(2)
-        time.sleep(max(0, 1 - (time.monotonic() - started)))
+        time.sleep(max(0, interval - (time.monotonic() - started)))
 
 
-def start(usage, station, frame, alert=None):
+def start(usage, station, frame, alert=None, interval=1):
     if len(sys.argv) != 2:
         sys.exit(usage)
     try:
-        run(sys.argv[1], station, frame, alert)
+        run(sys.argv[1], station, frame, alert, interval)
     except KeyboardInterrupt:
         pass
