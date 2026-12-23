@@ -5,7 +5,7 @@
 //   ffmpeg -i in.png -vf scale=240:240 -frames:v 1 -pix_fmt rgb565be -f rawvideo out.raw
 //   curl http://<ip>/image -F image=@out.raw
 //   curl 'http://<ip>/image?y=200' -F image=@rows.raw   (only the rows sent are redrawn)
-//   curl http://<ip>/mode -d name=clock   (or campfire, spotify, blackbox)
+//   curl http://<ip>/mode -d name=clock   (or campfire, spotify, blackbox, claude)
 //   curl http://<ip>/state
 //   curl http://<ip>/flip -d horizontal=0 -d vertical=1   (remembered across restarts)
 //   curl http://<ip>/location -d latitude=51.51 -d longitude=-0.13   (remembered across restarts)
@@ -47,8 +47,8 @@ int imageTop;
 Fire fire;
 Fire::Cell drawn[Fire::ROWS][Fire::COLUMNS];
 
-enum Mode { CLOCK, CAMPFIRE, TEXT, PICTURE, SPOTIFY, BLACKBOX, MODE_COUNT };
-const char *const MODE_NAMES[] = {"clock", "campfire", "text", "picture", "spotify", "blackbox"};
+enum Mode { CLOCK, CAMPFIRE, TEXT, PICTURE, SPOTIFY, BLACKBOX, CLAUDE, MODE_COUNT };
+const char *const MODE_NAMES[] = {"clock", "campfire", "text", "picture", "spotify", "blackbox", "claude"};
 constexpr uint32_t STATION_TIMEOUT_MS = 15000;
 
 Mode mode = CLOCK;
@@ -85,7 +85,7 @@ Mode modeNamed(const String &name) {
   return static_cast<Mode>(index);
 }
 
-bool isStation(Mode value) { return value == SPOTIFY || value == BLACKBOX; }
+bool isStation(Mode value) { return value == SPOTIFY || value == BLACKBOX || value == CLAUDE; }
 
 bool isRunning(Mode station) {
   return checkedInAt[station] && millis() - checkedInAt[station] < STATION_TIMEOUT_MS;
@@ -247,8 +247,9 @@ void startStation(Mode station) {
 
 void showStationNotice() {
   noticeShown = true;
-  showText(mode == SPOTIFY ? "Spotify\nnot running\n\nRun player.py\non your Mac"
-                           : "Blackbox\nnot running\n\nRun blackbox.py\non your Mac",
+  showText(mode == SPOTIFY    ? "Spotify\nnot running\n\nRun player.py\non your Mac"
+           : mode == BLACKBOX ? "Blackbox\nnot running\n\nRun blackbox.py\non your Mac"
+                              : "Claude\nnot running\n\nRun claude.py\non your Mac",
            1, TFT_WHITE, TFT_BLACK);
 }
 
@@ -261,7 +262,7 @@ void restartMode() {
 void handleMode() {
   const Mode next = modeNamed(server.arg("name"));
   if (next != CLOCK && next != CAMPFIRE && !isStation(next)) {
-    return server.send(400, "text/plain", "name must be clock, campfire, spotify or blackbox\n");
+    return server.send(400, "text/plain", "name must be clock, campfire, spotify, blackbox or claude\n");
   }
   mode = next;
   restartMode();
@@ -284,6 +285,7 @@ void handleState() {
   json += String(",\"vertical\":") + (flip & FLIP_VERTICAL ? "true" : "false");
   json += String(",\"spotify\":") + (isRunning(SPOTIFY) ? "true" : "false");
   json += String(",\"blackbox\":") + (isRunning(BLACKBOX) ? "true" : "false");
+  json += String(",\"claude\":") + (isRunning(CLAUDE) ? "true" : "false");
   if (weather.known) json += String(",\"temperature\":") + weather.temperature + ",\"code\":" + weather.code;
   server.send(200, "application/json", json + "}\n");
 }

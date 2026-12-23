@@ -156,11 +156,13 @@ canvas{display:block;width:100%;border-radius:.3rem;background:#000;box-shadow:0
 <li><b>Orientation</b>: saved across restarts. Flipping while showing text or a picture returns to the clock.</li>
 </ul></details>
 
-<details><summary>Spotify and Blackbox</summary>
-<p>These stations are drawn by scripts on your Mac. Start one or both in Terminal and leave them open:</p>
+<details><summary>Spotify, Blackbox and Claude</summary>
+<p>These stations are drawn by scripts on your Mac. Start any of them in Terminal and leave them open:</p>
 <pre>~/github/oled-display/player.py HOST
-~/github/oled-display/blackbox.py HOST</pre>
-<p>A script takes the screen when it starts. After that, the dial decides what is shown, and scripts that aren't selected wait quietly. A station is grey on the dial when its script isn't running. Press Ctrl+C in Terminal to stop one.</p>
+~/github/oled-display/blackbox.py HOST
+~/github/oled-display/claude.py HOST</pre>
+<p>Claude waits in the background. It takes the screen when a Claude Code session needs you or finishes a long task, then goes back to what was showing. It needs the hooks described in the project README.</p>
+<p>The other two take the screen when they start. After that, the dial decides what is shown, and scripts that aren't selected wait quietly. A station is grey on the dial when its script isn't running. Press Ctrl+C in Terminal to stop one.</p>
 </details>
 
 <details><summary>Control it from scripts</summary>
@@ -171,7 +173,7 @@ curl http://HOST/flip -d horizontal=0 -d vertical=1
 curl http://HOST/mode -d name=campfire
 curl http://HOST/location -d latitude=51.51 -d longitude=-0.13
 curl http://HOST/state</pre>
-<p>Modes are clock, campfire, spotify and blackbox. Size is 1 to 6 and brightness is 0 to 255. Images are raw 240-pixel rows of big-endian RGB565. Add <code>?y=</code> to replace only the rows from there down.</p>
+<p>Modes are clock, campfire, spotify, blackbox and claude. Size is 1 to 6 and brightness is 0 to 255. Images are raw 240-pixel rows of big-endian RGB565. Add <code>?y=</code> to replace only the rows from there down.</p>
 <pre>ffmpeg -i in.png -vf scale=240:240 -frames:v 1 \
   -pix_fmt rgb565be -f rawvideo out.raw
 curl http://HOST/image -F image=@out.raw</pre>
@@ -188,11 +190,11 @@ curl http://HOST/image -F image=@out.raw</pre>
 
 <script>
 const $ = id => document.getElementById(id);
-const MODES = ['Clock', 'Campfire', 'Text', 'Picture', 'Spotify', 'Blackbox'];
-const SCRIPTS = {Spotify: 'player.py', Blackbox: 'blackbox.py'};
+const MODES = ['Clock', 'Campfire', 'Text', 'Picture', 'Spotify', 'Blackbox', 'Claude'];
+const SCRIPTS = {Spotify: 'player.py', Blackbox: 'blackbox.py', Claude: 'claude.py'};
 const device = {mode: null, level: null};  // what the cube last reported
 const dials = {
-  mode: {label: 'Mode', value: 0, max: 5, degrees: 50, text: value => MODES[value]},
+  mode: {label: 'Mode', value: 0, max: 6, degrees: 45, text: value => MODES[value]},
   level: {label: 'Brightness', value: 100, max: 100, degrees: 2.7, text: value => value + '%'},
   size: {label: 'Text size', value: 2, min: 1, max: 6, degrees: 45, text: value => String(value)},
 };

@@ -91,35 +91,40 @@ def local_time(moment, now):
     return day + moment.strftime("%-I:%M %p")
 
 
+def centered(draw, y, text, size, fill, bold=False):
+    while size > 12 and draw.textlength(text, font_for(text, size, bold)) > SIZE - 16:
+        size -= 1
+    draw.text((SIZE / 2, y), text, fill, font_for(text, size, bold), anchor="mm")
+
+
+def heading(draw, label, color, dot=True):
+    font = font_for(label, 26, True)
+    left = (SIZE - draw.textlength(label, font) - 30) / 2
+    if dot:
+        draw.ellipse((left, 31, left + 20, 51), color)
+    draw.text((left + 30, 41), label, color, font, anchor="lm")
+
+
 def render(status, now):
     image = Image.new("RGB", (SIZE, SIZE))
     draw = ImageDraw.Draw(image)
     label, color = LOOK[status["state"]]
     live = status["state"] in ("recording", "ending", "stalled")
 
-    def centered(y, text, size, fill, bold=False):
-        while size > 12 and draw.textlength(text, font_for(text, size, bold)) > SIZE - 16:
-            size -= 1
-        draw.text((SIZE / 2, y), text, fill, font_for(text, size, bold), anchor="mm")
-
-    font = font_for(label, 26, True)
-    left = (SIZE - draw.textlength(label, font) - 30) / 2
-    if status["state"] != "recording" or now.second % 2 == 0:
-        draw.ellipse((left, 31, left + 20, 51), color)
-    draw.text((left + 30, 41), label, color, font, anchor="lm")
+    heading(draw, label, color, dot=status["state"] != "recording" or now.second % 2 == 0)
 
     if live:
         draw.rounded_rectangle((2, 2, SIZE - 3, SIZE - 3), 14, outline=color, width=4)
-        centered(108, elapsed(status["started"], now), 60, "white", True)
-        centered(166, status["app"], 24, "white")
-        centered(200, status["note"] or f"Since {local_time(status['started'], now)}", 17,
+        centered(draw, 108, elapsed(status["started"], now), 60, "white", True)
+        centered(draw, 166, status["app"], 24, "white")
+        centered(draw, 200, status["note"] or f"Since {local_time(status['started'], now)}", 17,
                  AMBER if status["note"] else GREY)
     elif status["stopped"] and status["started"]:
-        centered(92, "Last recording", 16, GREY)
-        centered(122, elapsed(status["started"], status["stopped"]), 38, "white", True)
-        centered(158, status["app"], 22, "white")
-        centered(184, local_time(status["stopped"], now), 16, GREY)
-        centered(212, status["note"], 16, AMBER if "failed" in status["note"] else GREY)
+        centered(draw, 92, "Last recording", 16, GREY)
+        centered(draw, 122, elapsed(status["started"], status["stopped"]), 38, "white", True)
+        centered(draw, 158, status["app"], 22, "white")
+        centered(draw, 184, local_time(status["stopped"], now), 16, GREY)
+        centered(draw, 212, status["note"], 16, AMBER if "failed" in status["note"] else GREY)
     return image
 
 

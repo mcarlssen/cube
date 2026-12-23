@@ -12,6 +12,7 @@ Custom firmware for the GeekMagic HelloCubic-Lite, a small desk clock with an ES
 | Picture | Any image your browser can open | No |
 | Spotify | Album art, track, artist and playhead | `player.py` |
 | Blackbox | Recording state and timer for [Blackbox](https://github.com/tenequm/blackbox) | `blackbox.py` |
+| Claude | What your Claude Code sessions are doing, with alerts | `claude.py` |
 
 The cube serves its own control page:
 
@@ -31,7 +32,7 @@ The cube serves its own control page:
 3. If the cube shows Wi-Fi setup, join `CubeSetup` with the password `cubesetup`, open `http://192.168.4.1`, and enter your network details. Only 2.4 GHz networks work.
 4. Open `http://<cube-ip>` and choose your town under **Setup**. The time zone and daylight saving follow it.
 
-For the Spotify and Blackbox stations, also get the scripts. The control page's launch commands assume this folder:
+For the Spotify, Blackbox and Claude stations, also get the scripts. The control page's launch commands assume this folder:
 
 ```bash
 git clone https://github.com/mcarlssen/cube.git ~/github/oled-display
@@ -43,24 +44,33 @@ The control page checks this repository each time it opens. When there is a newe
 
 The cube trusts whatever is in `firmware` on `main`, so anyone who can push there can change what it offers to install.
 
-## Spotify and Blackbox
+## Spotify, Blackbox and Claude
 
 These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs their dependencies on first run. Leave them open in Terminal:
 
 ```bash
 ./player.py <cube-ip>
 ./blackbox.py <cube-ip>
+./claude.py <cube-ip>
 ```
 
-A script takes the screen when it starts. After that the dial decides, so you can run both and switch between them.
+`player.py` and `blackbox.py` take the screen when they start. After that the dial decides, so you can run them all and switch between them.
 
 - `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is stopped or closed, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format.
+- `claude.py` waits in the background. When a Claude Code session needs your permission or an answer, it takes the screen for up to a minute. When a task longer than 30 seconds finishes or fails, it takes the screen for 10 seconds. Then the cube returns to the previous station, or to the clock if it was showing text or a picture.
+
+### Set up the Claude station
+
+Merge the `hooks` from [`claude-hooks.json`](claude-hooks.json) into `~/.claude/settings.json`. They need `jq`, which recent versions of macOS include. Each hook adds a line to `~/.claude/cube-events.jsonl` with the time, event, session ID and folder. Prompts, replies and commands are not logged.
+
+- It covers Claude Code sessions on this Mac, not cloud sessions.
+- Claude Code doesn't report when you approve a request, so "Needs you" stays on the Claude station until the approved command finishes.
 
 ## Control it from scripts
 
 ```bash
-curl http://<cube-ip>/mode -d name=clock        # or campfire, spotify, blackbox
+curl http://<cube-ip>/mode -d name=clock        # or campfire, spotify, blackbox, claude
 curl http://<cube-ip>/text --data-urlencode 'text=Hello' -d size=2 -d color=ffffff -d bg=000000
 curl http://<cube-ip>/brightness -d level=128   # 0 to 255
 curl http://<cube-ip>/flip -d horizontal=0 -d vertical=1
@@ -77,7 +87,7 @@ curl http://<cube-ip>/image -F image=@out.raw
 
 A full image takes about a second to send, so video isn't practical.
 
-To add a station of your own, write a function that returns a 240×240 Pillow image and pass it to `cube.start`, as `blackbox.py` does. Then add its name to `src/main.cpp` and `page.html`.
+To add a station of your own, write a function that returns a 240×240 Pillow image and pass it to `cube.start`, as `blackbox.py` does. To interrupt other stations, also pass an alert function, as `claude.py` does. Then add its name to `src/main.cpp` and `page.html`.
 
 ## Development
 
@@ -100,6 +110,7 @@ Run the script tests with:
 ```bash
 uv run test_player.py
 uv run test_blackbox.py
+uv run test_claude.py
 ```
 
 The display settings were worked out with help from [magicube](https://github.com/Yakuzet/magicube), [GeekMagic-Open-Firmware](https://github.com/Times-Z/GeekMagic-Open-Firmware) and [GeekMagic-CubicOS](https://github.com/turbovanya/GeekMagic-CubicOS).

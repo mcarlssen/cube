@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}],
+    "PreToolUse": [{"matcher": "AskUserQuestion|ExitPlanMode", "hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}],
+    "PostToolUse": [{"hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}],
+    "PostToolUseFailure": [{"hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}],
+    "Notification": [{"hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}],
+    "StopFailure": [{"hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}],
+    "Interrupt": [{"hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}],
+    "SessionEnd": [{"hooks": [{"type": "command", "command": "jq -c '{at: now, event: .hook_event_name, kind: .notification_type, session: .session_id, cwd, busy: any(.background_tasks[]?; .type == \"subagent\" or .type == \"workflow\")}' >> ~/.claude/cube-events.jsonl"}]}]
+  }
+}

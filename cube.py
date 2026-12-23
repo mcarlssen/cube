@@ -26,18 +26,46 @@ def send(host, station, image, top=0, bottom=SIZE):
     post(host, "/image", params={"y": top, "station": station}, files={"image": rows})
 
 
-def run(host, station, frame):
-    """Select the station, then keep the cube showing whatever frame() returns."""
-    claimed, epoch, shown = False, None, None
+def check_in(host, station):
+    return post(host, "/checkin", data={"station": station}).json()
+
+
+def select(host, station):
+    check_in(host, station)
+    post(host, "/mode", data={"name": station})
+    return check_in(host, station)
+
+
+def run(host, station, frame, alert=None):
+    """Keep the cube showing whatever frame() returns while the station is selected.
+
+    Without alert, the station is selected at launch. With it, the station takes the screen when
+    alert() returns a new value, and gives it back when alert() returns None.
+    """
+    claimed, epoch, shown = alert is not None, None, None
+    alerted = previous = None
+    if alert:
+        print("Running. The cube switches to this station when there is an alert. Press Ctrl+C to stop.")
     while True:
         started = time.monotonic()
         try:
             if not claimed:
-                post(host, "/checkin", data={"station": station})
-                post(host, "/mode", data={"name": station})
+                select(host, station)
                 claimed = True
                 print(f"Running. Choose another station at http://{host}, or press Ctrl+C to stop.")
-            turn = post(host, "/checkin", data={"station": station}).json()
+            turn = check_in(host, station)
+            if alert:
+                current = alert()
+                if not turn["selected"]:
+                    previous = None
+                if current and current != alerted and not turn["selected"]:
+                    previous = requests.get(f"http://{host}/state", timeout=10).json()["mode"]
+                    turn = select(host, station)
+                elif previous and not current:
+                    # The cube doesn't keep text and pictures, so it can't return to them.
+                    post(host, "/mode", data={"name": "clock" if previous in ("text", "picture") else previous})
+                    previous, turn["selected"] = None, False
+                alerted = current
             if turn["epoch"] != epoch:
                 epoch, shown = turn["epoch"], None
             if turn["selected"]:
@@ -54,10 +82,10 @@ def run(host, station, frame):
         time.sleep(max(0, 1 - (time.monotonic() - started)))
 
 
-def start(usage, station, frame):
+def start(usage, station, frame, alert=None):
     if len(sys.argv) != 2:
         sys.exit(usage)
     try:
-        run(sys.argv[1], station, frame)
+        run(sys.argv[1], station, frame, alert)
     except KeyboardInterrupt:
         pass
