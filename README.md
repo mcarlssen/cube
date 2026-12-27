@@ -13,7 +13,7 @@ Custom firmware for the GeekMagic HelloCubic-Lite, a small desk clock with an ES
 | Spotify | Album art, track, artist and playhead | `player.py` |
 | Blackbox | Recording state, timer and live sound levels for [Blackbox](https://github.com/tenequm/blackbox) | `blackbox.py` |
 | Claude | What your Claude Code sessions are doing, with alerts | `claude.py` |
-| Auri | The bird [Auri](https://github.com/mcarlssen/auri) just heard, its confidence and how often it was heard today | `auri.py` |
+| Auri | A photo of the bird [Auri](https://github.com/mcarlssen/auri) just heard, its confidence and how often it was heard today | `auri.py` |
 
 The cube serves its own control page:
 
@@ -61,7 +61,7 @@ These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs th
 - `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format. While Blackbox records, green bars show your microphone and blue bars show the Mac's audio. The script measures these itself, so they don't prove that Blackbox is saving sound, and your bars still move when you mute yourself in the call app. The first recording asks for the Screen & System Audio Recording and Microphone permissions for Terminal; restart the script after you allow them. This needs macOS 15 or later. Only loudness is measured, and no audio is kept.
 - `claude.py` waits in the background. When a Claude Code session needs your permission or an answer, it takes the screen for up to a minute. When a task longer than 30 seconds finishes or fails, it takes the screen for 10 seconds. Then the cube returns to the previous station, or to the clock if it was showing text or a picture.
-- `auri.py` also waits in the background, and needs firmware version 6. When Auri hears a bird, it takes the screen until 20 seconds after the last detection. Choose another station and it stays away until the birds have been quiet for 20 seconds. It waits for Claude's alerts, and Claude can interrupt it. Birds on Auri's ignore list, ones you rejected and ones from audio files don't count.
+- `auri.py` also waits in the background, and needs firmware version 6. When Auri hears a bird, it takes the screen until 20 seconds after the last detection. Choose another station and it stays away until the birds have been quiet for 20 seconds. It waits for Claude's alerts, and Claude can interrupt it. Birds on Auri's ignore list, ones you rejected and ones from audio files don't count. Photos come from Wikipedia, which receives the bird's scientific name; without one, the cube shows text only.
 
 ### Set up the Claude station
 
