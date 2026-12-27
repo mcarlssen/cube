@@ -30,17 +30,19 @@ def check_in(host, station):
     return post(host, "/checkin", data={"station": station}).json()
 
 
-def select(host, station):
+def select(host, station, home=None):
+    """home is the station an alert interrupted, so that another alert can find its way back too."""
     check_in(host, station)
-    post(host, "/mode", data={"name": station})
+    post(host, "/mode", data={"name": station, "home": home} if home else {"name": station})
     return check_in(host, station)
 
 
-def run(host, station, frame, alert=None, interval=1):
+def run(host, station, frame, alert=None, interval=1, patient=False):
     """Keep the cube showing whatever frame() returns while the station is selected.
 
     Without alert, the station is selected at launch. With it, the station takes the screen when
     alert() returns a new value, and gives it back when alert() returns None.
+    A patient station waits for another station's alert to finish before it shows its own.
     """
     claimed, epoch, shown = alert is not None, None, None
     alerted = previous = None
@@ -59,8 +61,13 @@ def run(host, station, frame, alert=None, interval=1):
                 if not turn["selected"]:
                     previous = None
                 if current and current != alerted and not turn["selected"]:
-                    previous = requests.get(f"http://{host}/state", timeout=10).json()["mode"]
-                    turn = select(host, station)
+                    state = requests.get(f"http://{host}/state", timeout=10).json()
+                    interrupted = state.get("home")  # set while another station's alert has the screen
+                    if patient and interrupted:
+                        current = alerted
+                    else:
+                        previous = interrupted or state["mode"]
+                        turn = select(host, station, previous)
                 elif previous and not current:
                     # The cube doesn't keep text and pictures, so it can't return to them.
                     post(host, "/mode", data={"name": "clock" if previous in ("text", "picture") else previous})
@@ -82,10 +89,10 @@ def run(host, station, frame, alert=None, interval=1):
         time.sleep(max(0, interval - (time.monotonic() - started)))
 
 
-def start(usage, station, frame, alert=None, interval=1):
+def start(usage, station, frame, alert=None, interval=1, patient=False):
     if len(sys.argv) != 2:
         sys.exit(usage)
     try:
-        run(sys.argv[1], station, frame, alert, interval)
+        run(sys.argv[1], station, frame, alert, interval, patient)
     except KeyboardInterrupt:
         pass

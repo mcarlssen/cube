@@ -5,7 +5,7 @@
 //   ffmpeg -i in.png -vf scale=240:240 -frames:v 1 -pix_fmt rgb565be -f rawvideo out.raw
 //   curl http://<ip>/image -F image=@out.raw
 //   curl 'http://<ip>/image?y=200' -F image=@rows.raw   (only the rows sent are redrawn)
-//   curl http://<ip>/mode -d name=clock   (or campfire, spotify, blackbox, claude)
+//   curl http://<ip>/mode -d name=clock   (or campfire, spotify, blackbox, claude, auri)
 //   curl http://<ip>/state
 //   curl http://<ip>/flip -d horizontal=0 -d vertical=1   (remembered across restarts)
 //   curl http://<ip>/warm -d on=0   (stop warming the colors at night; remembered across restarts)
@@ -63,11 +63,12 @@ int imageTop;
 Fire fire;
 Fire::Cell drawn[Fire::ROWS][Fire::COLUMNS];
 
-enum Mode { CLOCK, CAMPFIRE, TEXT, PICTURE, SPOTIFY, BLACKBOX, CLAUDE, MODE_COUNT };
-const char *const MODE_NAMES[] = {"clock", "campfire", "text", "picture", "spotify", "blackbox", "claude"};
+enum Mode { CLOCK, CAMPFIRE, TEXT, PICTURE, SPOTIFY, BLACKBOX, CLAUDE, AURI, MODE_COUNT };
+const char *const MODE_NAMES[] = {"clock", "campfire", "text", "picture", "spotify", "blackbox", "claude", "auri"};
 constexpr uint32_t STATION_TIMEOUT_MS = 15000;
 
 Mode mode = CLOCK;
+Mode home = MODE_COUNT;  // what an alert interrupted, or MODE_COUNT when no alert has the screen
 uint32_t epoch;  // changes whenever a station script must redraw the whole screen
 uint32_t checkedInAt[MODE_COUNT];
 bool noticeShown = false;
@@ -91,6 +92,7 @@ void setBacklight(int level) { analogWrite(BACKLIGHT_PIN, 255 - level); }
 
 void enterMode(Mode next) {
   mode = next;
+  home = MODE_COUNT;
   epoch++;
   noticeShown = false;
   setBacklight(brightness);
@@ -102,7 +104,7 @@ Mode modeNamed(const String &name) {
   return static_cast<Mode>(index);
 }
 
-bool isStation(Mode value) { return value == SPOTIFY || value == BLACKBOX || value == CLAUDE; }
+bool isStation(Mode value) { return value == SPOTIFY || value == BLACKBOX || value == CLAUDE || value == AURI; }
 
 bool isRunning(Mode station) {
   return checkedInAt[station] && millis() - checkedInAt[station] < STATION_TIMEOUT_MS;
@@ -268,7 +270,8 @@ void showStationNotice() {
   noticeShown = true;
   showText(mode == SPOTIFY    ? "Spotify\nnot running\n\nRun player.py\non your Mac"
            : mode == BLACKBOX ? "Blackbox\nnot running\n\nRun blackbox.py\non your Mac"
-                              : "Claude\nnot running\n\nRun claude.py\non your Mac",
+           : mode == CLAUDE   ? "Claude\nnot running\n\nRun claude.py\non your Mac"
+                              : "Auri\nnot running\n\nRun auri.py\non your Mac",
            1, TFT_WHITE, TFT_BLACK);
 }
 
@@ -281,10 +284,11 @@ void restartMode() {
 void handleMode() {
   const Mode next = modeNamed(server.arg("name"));
   if (next != CLOCK && next != CAMPFIRE && !isStation(next)) {
-    return server.send(400, "text/plain", "name must be clock, campfire, spotify, blackbox or claude\n");
+    return server.send(400, "text/plain", "name must be clock, campfire, spotify, blackbox, claude or auri\n");
   }
   mode = next;
   restartMode();
+  home = modeNamed(server.arg("home"));
   server.send(200, "text/plain", "ok\n");
 }
 
@@ -306,6 +310,8 @@ void handleState() {
   json += String(",\"spotify\":") + (isRunning(SPOTIFY) ? "true" : "false");
   json += String(",\"blackbox\":") + (isRunning(BLACKBOX) ? "true" : "false");
   json += String(",\"claude\":") + (isRunning(CLAUDE) ? "true" : "false");
+  json += String(",\"auri\":") + (isRunning(AURI) ? "true" : "false");
+  if (home != MODE_COUNT) json += String(",\"home\":\"") + MODE_NAMES[home] + "\"";
   if (weather.known) json += String(",\"temperature\":") + weather.temperature + ",\"code\":" + weather.code;
   server.send(200, "application/json", json + "}\n");
 }

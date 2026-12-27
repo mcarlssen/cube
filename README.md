@@ -13,6 +13,7 @@ Custom firmware for the GeekMagic HelloCubic-Lite, a small desk clock with an ES
 | Spotify | Album art, track, artist and playhead | `player.py` |
 | Blackbox | Recording state, timer and live sound levels for [Blackbox](https://github.com/tenequm/blackbox) | `blackbox.py` |
 | Claude | What your Claude Code sessions are doing, with alerts | `claude.py` |
+| Auri | The bird [Auri](https://github.com/mcarlssen/auri) just heard, its confidence and how often it was heard today | `auri.py` |
 
 The cube serves its own control page:
 
@@ -32,7 +33,7 @@ The cube serves its own control page:
 3. If the cube shows Wi-Fi setup, join `CubeSetup` with the password `cubesetup`, open `http://192.168.4.1`, and enter your network details. Only 2.4 GHz networks work.
 4. Open `http://<cube-ip>` and choose your town under **Setup**. The time zone and daylight saving follow it.
 
-For the Spotify, Blackbox and Claude stations, also get the scripts. The control page's launch commands assume this folder:
+For the Spotify, Blackbox, Claude and Auri stations, also get the scripts. The control page's launch commands assume this folder:
 
 ```bash
 git clone https://github.com/mcarlssen/cube.git ~/github/oled-display
@@ -44,7 +45,7 @@ The control page checks this repository each time it opens. When there is a newe
 
 The cube trusts whatever is in `firmware` on `main`, so anyone who can push there can change what it offers to install.
 
-## Spotify, Blackbox and Claude
+## Spotify, Blackbox, Claude and Auri
 
 These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs their dependencies on first run. Leave them open in Terminal:
 
@@ -52,6 +53,7 @@ These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs th
 ./player.py <cube-ip>
 ./blackbox.py <cube-ip>
 ./claude.py <cube-ip>
+./auri.py <cube-ip>
 ```
 
 `player.py` and `blackbox.py` take the screen when they start. After that the dial decides, so you can run them all and switch between them.
@@ -59,6 +61,7 @@ These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs th
 - `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format. While Blackbox records, green bars show your microphone and blue bars show the Mac's audio. The script measures these itself, so they don't prove that Blackbox is saving sound, and your bars still move when you mute yourself in the call app. The first recording asks for the Screen & System Audio Recording and Microphone permissions for Terminal; restart the script after you allow them. This needs macOS 15 or later. Only loudness is measured, and no audio is kept.
 - `claude.py` waits in the background. When a Claude Code session needs your permission or an answer, it takes the screen for up to a minute. When a task longer than 30 seconds finishes or fails, it takes the screen for 10 seconds. Then the cube returns to the previous station, or to the clock if it was showing text or a picture.
+- `auri.py` also waits in the background, and needs firmware version 6. When Auri hears a bird, it takes the screen until 20 seconds after the last detection. Choose another station and it stays away until the birds have been quiet for 20 seconds. It waits for Claude's alerts, and Claude can interrupt it. Birds on Auri's ignore list, ones you rejected and ones from audio files don't count.
 
 ### Set up the Claude station
 
@@ -70,7 +73,7 @@ Merge the `hooks` from [`claude-hooks.json`](claude-hooks.json) into `~/.claude/
 ## Control it from scripts
 
 ```bash
-curl http://<cube-ip>/mode -d name=clock        # or campfire, spotify, blackbox, claude
+curl http://<cube-ip>/mode -d name=clock        # or campfire, spotify, blackbox, claude, auri
 curl http://<cube-ip>/text --data-urlencode 'text=Hello' -d size=2 -d color=ffffff -d bg=000000
 curl http://<cube-ip>/brightness -d level=128   # 0 to 255
 curl http://<cube-ip>/flip -d horizontal=0 -d vertical=1
@@ -114,6 +117,7 @@ Run the script tests with:
 uv run test_player.py
 uv run test_blackbox.py
 uv run test_claude.py
+uv run test_auri.py
 ```
 
 The display settings were worked out with help from [magicube](https://github.com/Yakuzet/magicube), [GeekMagic-Open-Firmware](https://github.com/Times-Z/GeekMagic-Open-Firmware) and [GeekMagic-CubicOS](https://github.com/turbovanya/GeekMagic-CubicOS).

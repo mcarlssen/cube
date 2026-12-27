@@ -64,9 +64,9 @@ class Done(Exception):
     pass
 
 
-def modes_selected(mode, alerts, turned=None):
+def modes_selected(mode, alerts, turned=None, home=None, patient=False):
     """Run the station against a fake cube, one alert value per tick, and list the modes it selects."""
-    cube_state, selected, ticks = {"mode": mode}, [], iter(enumerate(alerts))
+    cube_state, selected, ticks = {"mode": mode, "home": home}, [], iter(enumerate(alerts))
 
     class Reply:
         def __init__(self, value):
@@ -74,7 +74,7 @@ def modes_selected(mode, alerts, turned=None):
 
     def post(host, path, data=None, **_):
         if path == "/mode":
-            cube_state["mode"] = data["name"]
+            cube_state.update(mode=data["name"], home=data.get("home"))
             selected.append(data["name"])
         return Reply({"selected": cube_state["mode"] == "claude", "epoch": 1})
 
@@ -86,12 +86,12 @@ def modes_selected(mode, alerts, turned=None):
 
     def sleep(_):
         if turned:
-            cube_state["mode"] = turned
+            cube_state.update(mode=turned, home=None)
 
     cube.post, cube.time.sleep = post, sleep
     cube.requests.get = lambda *_, **__: Reply(dict(cube_state))
     try:
-        cube.run("cube", "claude", lambda: Image.new("RGB", (240, 240)), alert)
+        cube.run("cube", "claude", lambda: Image.new("RGB", (240, 240)), alert, patient=patient)
     except Done:
         return selected
 
@@ -101,6 +101,9 @@ assert modes_selected("picture", ["a", None]) == ["claude", "clock"]
 assert modes_selected("spotify", ["a", "b", None]) == ["claude", "spotify"]
 assert modes_selected("claude", ["a", None]) == [], "stay put if Claude was already chosen"
 assert modes_selected("spotify", ["a", "a", None], turned="campfire") == ["claude"], "don't fight the dial"
+assert modes_selected("auri", ["a", None], home="spotify") == ["claude", "spotify"], "skip past Auri's alert"
+assert modes_selected("auri", ["a", "a"], home="spotify", patient=True) == [], "wait for the other alert"
+assert modes_selected("auri", ["a", "a", None], home="spotify", patient=True, turned="clock") == ["claude"], "then take the screen"
 
 if len(sys.argv) > 1:
     other = [(0, "website", "UserPromptSubmit"), (0, "api", "UserPromptSubmit"), (4, "api", "Stop")]
