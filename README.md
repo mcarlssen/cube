@@ -88,8 +88,24 @@ export CUBE_DONE_SECONDS=60        # 10 if not set; also for failed tasks
 
 Merge the `hooks` from [`claude-hooks.json`](claude-hooks.json) into `~/.claude/settings.json`. They need `jq`, which recent versions of macOS include. Each hook adds a line to `~/.claude/cube-events.jsonl` with the time, event, session ID and folder. Prompts, replies and commands are not logged.
 
-- It covers Claude Code sessions on this Mac, not cloud sessions.
 - Claude Code doesn't report when you approve a request, so "needs you" stays until the approved command finishes.
+- These hooks cover sessions on this Mac. Cloud sessions need the setup below.
+
+#### Cloud sessions
+
+A cloud session can't reach your Mac, so it posts to a private topic on [ntfy.sh](https://ntfy.sh), a public relay. It sends a scrambled session ID and "waiting" or "over", and nothing else. The cube shows "cloud session needs you".
+
+1. Make a topic name that nobody can guess. Anyone who has it can read and send these messages, so don't commit it:
+   ```bash
+   echo "cube-$(openssl rand -hex 12)"
+   ```
+2. Copy [`cloud-setup.sh`](cloud-setup.sh), replace `TOPIC-GOES-HERE` with your topic, and paste it into the setup script of each cloud environment. An environment with limited network access must also allow `ntfy.sh`. It covers sessions that start after that.
+3. On your Mac, run this before `all.py`, or add it to `~/.zshrc`:
+   ```bash
+   export CUBE_CLOUD_TOPIC=<your topic>
+   ```
+
+A session counts as waiting when it asks for permission, shows you a question or a plan, or ends its turn with a question in the last paragraph. It misses requests that aren't questions, such as "Press Save". ntfy.sh limits free use to 250 messages a day per network address, and cloud sessions share addresses with other people, so ntfy.sh refuses some messages. In a small test here, it refused 3 of 14. A refused "waiting" means no badge for that wait.
 
 ## Control it from scripts
 

@@ -15,7 +15,7 @@ from PIL import Image
 
 os.environ.update(CUBE_NEEDS_YOU_MINUTES="5", CUBE_DONE_SECONDS="20")
 import claude
-from claude import alert_for, badge, render, update
+from claude import alert_for, badge, cloud_event, render, update
 
 
 def replay(*events):
@@ -64,6 +64,47 @@ assert "secret" not in logged and logged.count("\n") == 1
 sessions = {}
 update(sessions, json.loads(logged))
 assert sessions["a"]["state"] == "working"
+
+# The cloud hook must send what cloud_event() reads, once per wait, and nothing else.
+with tempfile.TemporaryDirectory() as home:
+    fake = Path(home) / "curl"
+    fake.write_text('#!/bin/sh\n[ ! -e "$HOME/offline" ] && echo "$5" >> "$HOME/sent"\n')
+    fake.chmod(0o755)
+    env = {**os.environ, "HOME": home, "PATH": f"{home}:{os.environ['PATH']}"}
+    (Path(home) / ".claude").mkdir()
+    settings = Path(home) / ".claude/settings.json"
+    settings.write_text('{"model": "kept", "hooks": {"Stop": [{"hooks": []}]}}')
+    for _ in range(2):
+        subprocess.run(["bash", "cloud-setup.sh"], env=env, check=True)
+    installed = json.loads(settings.read_text())
+    assert installed["model"] == "kept" and len(installed["hooks"]["Stop"]) == 2
+
+    def fire(event, **fields):
+        payload = json.dumps({"session_id": "private", "hook_event_name": event, **fields})
+        for group in installed["hooks"][event]:
+            for hook in group["hooks"]:
+                subprocess.run(hook["command"], shell=True, input=payload, env=env, text=True, check=True)
+        sent = Path(home) / "sent"
+        words = [line.split()[1] for line in sent.read_text().splitlines()] if sent.exists() else []
+        return words
+
+    assert fire("UserPromptSubmit") == fire("PostToolUse") == fire("Stop", last_assistant_message="Why? Because.\n\nDone.") == []
+    (Path(home) / "offline").touch()
+    assert fire("Stop", last_assistant_message="It's ready.\n\nShould I merge it?\n") == []
+    (Path(home) / "offline").unlink()
+    assert fire("Stop", last_assistant_message="It's ready.\n\nShould I merge it?\n") == ["waiting"]
+    assert fire("PostToolUse", agent_id="helper") == fire("PreToolUse") == ["waiting"]
+    assert fire("UserPromptSubmit") == ["waiting", "over"]
+    assert fire("PermissionRequest") == ["waiting", "over", "waiting"]
+    assert fire("PostToolUse") == ["waiting", "over"] * 2
+    lines = (Path(home) / "sent").read_text().splitlines()
+    assert "private" not in str(lines)
+sessions = {}
+update(sessions, cloud_event({"time": 100, "message": lines[0]}))
+assert alert_for(sessions, 101)[:2] == ("cloud session", "needs you")
+update(sessions, cloud_event({"time": 110, "message": lines[1]}))
+assert sessions == {}
+assert cloud_event({"time": 1, "message": "anything else"}) is None and cloud_event({"time": 1}) is None
 
 assert badge("website", "needs you", 1).width < badge("w" * 80, "needs you", 1).width <= 224
 

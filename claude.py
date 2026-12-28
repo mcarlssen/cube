@@ -6,12 +6,18 @@
 """Show what Claude Code is doing on the cube: ./claude.py 192.168.43.84
 
 The hooks in claude-hooks.json log each session's events; this follows that log.
+Cloud sessions report through ntfy.sh if CUBE_CLOUD_TOPIC is set and cloud-setup.sh is installed.
 """
 import json
 import os
+import queue
+import re
+import sys
+import threading
 import time
 from pathlib import Path
 
+import requests
 from PIL import Image, ImageDraw
 
 import cube
@@ -21,6 +27,7 @@ from player import GREY, clock, font_for
 
 LOG = Path.home() / ".claude/cube-events.jsonl"
 LOG_LIMIT = 1_000_000  # bytes
+TOPIC = os.environ.get("CUBE_CLOUD_TOPIC")
 # How long badges stay. No hook reports that a prompt was approved, so a long approved command keeps its badge.
 NEEDS_YOU_ALERT = float(os.environ.get("CUBE_NEEDS_YOU_MINUTES", 120)) * 60
 FINISHED_ALERT = float(os.environ.get("CUBE_DONE_SECONDS", 10))
@@ -131,13 +138,39 @@ def badge(project, state, waiting):
     return pill
 
 
+def cloud_event(message):
+    """The event in one ntfy message, or None. Anyone who knows the topic can post, so accept only what we expect."""
+    found = re.fullmatch(r"([0-9a-f]{12}) (waiting|over)", message.get("message", ""))
+    return found and {"at": message["time"], "session": found[1], "cwd": "cloud session", "kind": None, "busy": False,
+                      "event": {"waiting": "PreToolUse", "over": "SessionEnd"}[found[2]]}
+
+
+def follow_cloud(events):
+    since = "12h"  # as long as ntfy.sh keeps messages
+    while True:
+        try:
+            reply = requests.get(f"https://ntfy.sh/{TOPIC}/json", params={"poll": 1, "since": since}, timeout=10)
+            reply.raise_for_status()
+            for message in map(json.loads, reply.text.splitlines()):
+                since = message["id"]
+                if event := cloud_event(message):
+                    events.put(event)
+        except Exception as error:
+            print(f"cloud sessions: {error}", file=sys.stderr)
+        time.sleep(15)
+
+
 class Follower:
     def __init__(self):
-        self.sessions, self.offset = {}, 0
+        self.sessions, self.offset, self.cloud = {}, 0, queue.SimpleQueue()
+        if TOPIC:
+            threading.Thread(target=follow_cloud, args=(self.cloud,), daemon=True).start()
         if LOG.exists() and LOG.stat().st_size > LOG_LIMIT:
             LOG.write_text("\n".join(LOG.read_text().splitlines()[-1000:]) + "\n")
 
     def read(self):
+        while not self.cloud.empty():
+            update(self.sessions, self.cloud.get())
         if LOG.exists():
             with LOG.open("rb") as log:
                 log.seek(self.offset)
