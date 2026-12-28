@@ -5,9 +5,10 @@ from typing import Callable, NamedTuple
 
 import numpy
 import requests
-from PIL import ImageChops
+from PIL import Image, ImageChops
 
 SIZE = 240
+BADGE_HEIGHT = 24  # the clock and campfire leave this many rows alone at the bottom of the screen
 
 
 def rgb565(image):
@@ -35,6 +36,7 @@ class Station(NamedTuple):
     event: Callable  # called every second; returns a value while the station has something to show, else None
     frame: Callable  # returns the image to show, after event() has run
     interval: float = 1  # seconds between frames
+    badge: Callable | None = None  # returns a small image to lay over other stations, instead of replacing them
 
 
 class Chooser:
@@ -64,6 +66,23 @@ class Chooser:
         return self.expected
 
 
+def with_badge(image, badge, top):
+    image = image.copy()
+    image.paste(badge, ((SIZE - badge.width) // 2, top), badge)
+    return image
+
+
+def show_badge(host, mode, badge):
+    """Put a badge on a screen that the cube draws itself, or remove it when badge is None."""
+    if badge is None and mode in ("clock", "campfire"):
+        post(host, "/mode", data={"name": mode})  # redraws the rows that the badge covered
+        return
+    # The cube can't redraw text and pictures, so there these rows stay black afterward.
+    image = Image.new("RGB", (SIZE, SIZE))
+    top = SIZE - BADGE_HEIGHT
+    send(host, mode, with_badge(image, badge, top) if badge else image, top)
+
+
 def poll(stations, complaints):
     """Ask every station for its event. One that fails has none, and doesn't stop the others."""
     events = {}
@@ -81,8 +100,9 @@ def poll(stations, complaints):
 def run(host, *stations):
     """Show the stations on the cube, highest priority first."""
     by_name = {station.name: station for station in stations}
-    chooser, complaints, events, checked_in = Chooser(list(by_name)), {}, {}, {}
-    epoch = shown = None
+    chooser = Chooser([station.name for station in stations if not station.badge])
+    complaints, events, checked_in = {}, {}, {}
+    epoch = shown = badged = None  # badged is the badge event on a screen the cube draws itself, and its epoch
     polled_at, reconnected = float("-inf"), False
     print(f"Running {', '.join(by_name)} at http://{host}. Press Ctrl+C to stop.")
     while True:
@@ -104,14 +124,25 @@ def run(host, *stations):
             reconnected = False
             if target != mode:
                 post(host, "/mode", data={"name": target})
+                badged = None
             station = by_name.get(target)
+            alert = next((s for s in stations if s.badge and s.name != target and events.get(s.name)), None)
+            badge = alert and alert.badge()
+            if not station and (alert or badged):
+                # A new epoch means the cube has redrawn its screen, which removes the badge.
+                turn = check_in(host, stations[0].name)
+                wanted = alert and (events[alert.name], turn["epoch"])
+                if wanted != badged and (wanted or turn["epoch"] == badged[1]):
+                    show_badge(host, target, badge)
+                badged = wanted
             if station:
+                badged = None
                 if target != mode or not (turn and turn["selected"]):
                     turn = check_in(host, target)
                 if turn["epoch"] != epoch:
                     epoch, shown = turn["epoch"], None
                 pause = station.interval
-                image = station.frame()
+                image = with_badge(station.frame(), badge, 6) if badge else station.frame()
                 if shown is None:
                     send(host, target, image)
                 elif changed := ImageChops.difference(image, shown).getbbox():

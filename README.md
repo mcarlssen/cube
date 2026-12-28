@@ -55,10 +55,11 @@ These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs th
 
 Each station takes the screen when it has something to show. When several do, the first in this list wins:
 
-1. Claude, when a session needs you or a long task ends
-2. Auri, when it hears a bird
-3. Blackbox, while it records
-4. Spotify, while music plays
+1. Auri, when it hears a bird
+2. Blackbox, while it records
+3. Spotify, while music plays
+
+Claude doesn't take the screen. When a session needs you or a long task ends, it adds a badge to whatever is showing.
 
 When nothing is happening, the cube goes back to the station you last chose, or to the clock if that was text or a picture. If you choose another station while something is showing, it stays away until its next event. To change the order, edit `all.py`.
 
@@ -73,7 +74,7 @@ You can also run one station on its own, but don't run several that way, because
 
 - `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, it gives the screen back. If you chose Spotify yourself, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format. While Blackbox records, green bars show your microphone and blue bars show the Mac's audio. The script measures these itself, so they don't prove that Blackbox is saving sound, and your bars still move when you mute yourself in the call app. The first recording asks for the Screen & System Audio Recording and Microphone permissions for Terminal; restart the script after you allow them. This needs macOS 15 or later. Only loudness is measured, and no audio is kept.
-- When a Claude Code session needs your permission or an answer, `claude.py` takes the screen for up to a minute. When a task longer than 30 seconds finishes or fails, it takes the screen for 10 seconds.
+- When a Claude Code session needs your permission or an answer, the badge stays for up to a minute. When a task longer than 30 seconds finishes or fails, it stays for 10 seconds. Choose Claude on the dial to see all sessions. Text and pictures lose their bottom 24 rows after a badge, because the cube can't redraw them.
 - `auri.py` needs firmware version 6. When Auri hears a bird, it takes the screen until 20 seconds after the last detection. If you choose another station, it stays away until the birds have been quiet for 20 seconds. Birds on Auri's ignore list, ones you rejected and ones from audio files don't count. Photos come from Wikipedia, which receives the bird's scientific name; without one, the cube shows text only.
 
 ### Set up the Claude station
@@ -104,7 +105,7 @@ curl http://<cube-ip>/image -F image=@out.raw
 
 A full image takes about a second to send, so video isn't practical.
 
-To add a station of your own, make a `cube.Station` from two functions, as `claude.py` does. One returns a value while there is something to show, and the other returns a 240×240 Pillow image. Add the station to `all.py`, and its name to `src/main.cpp` and `page.html`.
+To add a station of your own, make a `cube.Station` from two functions, as `claude.py` does. One returns a value while there is something to show, and the other returns a 240×240 Pillow image. To show a badge instead of taking the screen, add a `badge` function. Add the station to `all.py`, and its name to `src/main.cpp` and `page.html`.
 
 ## Development
 

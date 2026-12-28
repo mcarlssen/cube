@@ -15,8 +15,8 @@ from PIL import Image, ImageDraw
 
 import cube
 from blackbox import AMBER, BLUE, GREEN, RED, centered, heading
-from cube import SIZE
-from player import GREY, clock
+from cube import BADGE_HEIGHT, SIZE
+from player import GREY, clock, font_for
 
 LOG = Path.home() / ".claude/cube-events.jsonl"
 LOG_LIMIT = 1_000_000  # bytes
@@ -109,6 +109,24 @@ def render(sessions, now):
     return image
 
 
+def badge(project, state):
+    """A pill such as "website needs you", with see-through corners."""
+    font, room = font_for(project, 16, True), SIZE - 40
+    label = {"error": "failed"}.get(state, state)
+    if font.getlength(f"{project} {label}") > room:
+        while project and font.getlength(f"{project}… {label}") > room:
+            project = project[:-1]
+        project += "…"
+    text = f"{project} {label}"
+    size = round(font.getlength(text)) + 24, BADGE_HEIGHT
+    corners = Image.new("L", (size[0] * 4, size[1] * 4))
+    ImageDraw.Draw(corners).rounded_rectangle((0, 0, size[0] * 4 - 1, size[1] * 4 - 1), size[1] * 2, 255)
+    pill = Image.new("RGBA", size, LOOK[state])
+    ImageDraw.Draw(pill).text((size[0] / 2, size[1] / 2), text, "black", font, anchor="mm")
+    pill.putalpha(corners.resize(size))
+    return pill
+
+
 class Follower:
     def __init__(self):
         self.sessions, self.offset = {}, 0
@@ -128,10 +146,16 @@ class Follower:
 
 
 def station():
-    """Has the screen when a session needs you or has just finished a long task."""
-    follower = Follower()
-    return cube.Station("claude", lambda: alert_for(follower.read(), time.time()),
-                        lambda: render(follower.sessions, time.time()))
+    """Shows a badge when a session needs you or has just finished a long task."""
+    follower, alert = Follower(), None
+
+    def event():
+        nonlocal alert
+        alert = alert_for(follower.read(), time.time())
+        return alert
+
+    return cube.Station("claude", event, lambda: render(follower.sessions, time.time()),
+                        badge=lambda: badge(*alert[:2]))
 
 
 if __name__ == "__main__":

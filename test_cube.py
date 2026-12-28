@@ -45,9 +45,9 @@ stations = [Station("spotify", fail, None), Station("auri", lambda: 1, None)]
 assert cube.poll(stations, complaints) == cube.poll(stations, complaints) == {"auri": 1}
 
 
-def play(ticks, dial=None):
-    """Run two stations against a fake cube, one second per tick, and list the requests that matter."""
-    state, log, clock = {"mode": "clock", "epoch": 0}, [], [0.0]
+def play(ticks, dial=None, first="clock"):
+    """Run three stations, one of which only has a badge, against a fake cube, one second per tick, and list the requests that matter."""
+    state, log, clock = {"mode": first, "epoch": 0}, [], [0.0]
 
     class Reply:
         def __init__(self, value):
@@ -62,7 +62,7 @@ def play(ticks, dial=None):
             log.append(data["name"])
         elif path == "/image":
             assert params["station"] == state["mode"]
-            log.append("draw")
+            log.append("draw" if params["y"] == 0 else f"draw from {params['y']}")
         return Reply({"selected": data and data.get("station") == state["mode"], "epoch": state["epoch"]})
 
     def sleep(seconds):
@@ -76,8 +76,9 @@ def play(ticks, dial=None):
     cube.requests.get = lambda *_, **__: Reply(dict(state))
     blank = lambda: Image.new("RGB", (240, 240))
     try:
-        cube.run("cube", *(Station(name, lambda name=name: 1 if name in ticks[int(clock[0])] else None, blank)
-                           for name in ("auri", "spotify")))
+        cube.run("cube", *(Station(name, lambda name=name: 1 if name in ticks[int(clock[0])] else None, blank,
+                                   badge=(lambda: Image.new("RGBA", (100, 24), "red")) if name == "claude" else None)
+                           for name in ("claude", "auri", "spotify")))
     except KeyboardInterrupt:
         return log
 
@@ -86,4 +87,14 @@ def play(ticks, dial=None):
 assert play([[], ["spotify"], ["spotify"], ["spotify", "auri"], ["spotify"], []]) == [
     "spotify", "draw", "auri", "draw", "spotify", "draw", "clock"]
 assert play([["spotify"]] * 5, dial=2) == ["spotify", "draw"]
+# A badge covers a few rows, and disappears again without changing the station.
+assert play([[], ["claude"], ["claude"], [], []]) == ["draw from 216", "clock"]
+assert play([[], ["claude"], []], first="picture") == ["draw from 216", "draw from 216"]
+assert play([["spotify"], ["spotify", "claude"], ["spotify", "claude"], ["spotify"]]) == [
+    "spotify", "draw", "draw from 6", "draw from 6"]
+assert play([["claude"], ["claude", "spotify"], ["spotify"]]) == ["draw from 216", "spotify", "draw", "draw from 6"]
+assert play([["claude"], ["claude", "spotify"], ["claude"], []]) == [
+    "draw from 216", "spotify", "draw", "clock", "draw from 216", "clock"]
+assert play([["claude"]] * 4, dial=2) == ["draw from 216", "draw from 216"], "the new station gets the badge too"
+assert play([["claude"], []], first="claude") == ["draw"], "no badge on Claude's own screen"
 print("ok")

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from claude import alert_for, render, update
+from claude import alert_for, badge, render, update
 
 
 def replay(*events):
@@ -57,6 +57,8 @@ assert "secret" not in logged and logged.count("\n") == 1
 sessions = {}
 update(sessions, json.loads(logged))
 assert sessions["a"]["state"] == "working"
+
+assert badge("website", "needs you").width < badge("w" * 80, "needs you").width <= 224
 
 if len(sys.argv) > 1:
     other = [(0, "website", "UserPromptSubmit"), (0, "api", "UserPromptSubmit"), (4, "api", "Stop")]
