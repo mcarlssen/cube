@@ -4,12 +4,17 @@
 # ///
 """Run with: uv run test_claude.py [preview.png]"""
 import json
+import os
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 from PIL import Image
 
+os.environ.update(CUBE_NEEDS_YOU_MINUTES="5", CUBE_DONE_SECONDS="20")
+import claude
 from claude import alert_for, badge, render, update
 
 
@@ -41,9 +46,11 @@ assert replay(PROMPT, (5, "app", "SessionEnd")) == {}
 assert alert_for(replay(PROMPT), 5) is None
 assert alert_for(replay(PROMPT, (5, "app", "Stop")), 6) is None, "a quick turn isn't news"
 assert alert_for(replay(PROMPT, (90, "app", "Stop")), 95)
-assert alert_for(replay(PROMPT, (90, "app", "Stop")), 101) is None
-assert alert_for(replay(PROMPT, ASKED), 100)
-assert alert_for(replay(PROMPT, ASKED), 111) is None
+assert alert_for(replay(PROMPT, (90, "app", "Stop")), 111) is None
+assert alert_for(replay(PROMPT, ASKED), 349)
+assert alert_for(replay(PROMPT, ASKED), 351) is None
+both = replay(PROMPT, ASKED, (60, "api", "UserPromptSubmit"), (100, "api", "Stop"))
+assert [alert_for(both, now)[0] for now in (105, 115)] == ["api", "app"], "news first, then what is urgent"
 
 # The real hook command must produce what update() reads.
 hooks = json.loads(Path("claude-hooks.json").read_text())["hooks"]
@@ -58,7 +65,17 @@ sessions = {}
 update(sessions, json.loads(logged))
 assert sessions["a"]["state"] == "working"
 
-assert badge("website", "needs you").width < badge("w" * 80, "needs you").width <= 224
+assert badge("website", "needs you", 1).width < badge("w" * 80, "needs you", 1).width <= 224
+
+with tempfile.TemporaryDirectory() as folder:
+    claude.LOG = Path(folder) / "events.jsonl"
+    station, counts = claude.station(), []
+    for session in "ab":
+        with claude.LOG.open("a") as log:
+            log.write(json.dumps({"at": time.time(), "session": session, "cwd": "/code/app", "busy": False,
+                                  "event": "PreToolUse", "kind": None}) + "\n")
+        counts.append(station.event()[2])
+    assert counts == [1, 2] and station.badge().height == 24
 
 if len(sys.argv) > 1:
     other = [(0, "website", "UserPromptSubmit"), (0, "api", "UserPromptSubmit"), (4, "api", "Stop")]

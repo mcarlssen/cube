@@ -8,6 +8,7 @@
 The hooks in claude-hooks.json log each session's events; this follows that log.
 """
 import json
+import os
 import time
 from pathlib import Path
 
@@ -20,10 +21,12 @@ from player import GREY, clock, font_for
 
 LOG = Path.home() / ".claude/cube-events.jsonl"
 LOG_LIMIT = 1_000_000  # bytes
-FORGET_AFTER = 2 * 60 * 60  # seconds without an event; a killed session never logs its end
-# No hook reports that a prompt was approved, so a long approved command still looks like it needs you.
-NEEDS_YOU_ALERT = 60
-FINISHED_ALERT = 10
+# How long badges stay. No hook reports that a prompt was approved, so a long approved command keeps its badge.
+NEEDS_YOU_ALERT = float(os.environ.get("CUBE_NEEDS_YOU_MINUTES", 120)) * 60
+FINISHED_ALERT = float(os.environ.get("CUBE_DONE_SECONDS", 10))
+# Seconds without an event; a killed session never logs its end.
+FORGET_AFTER = max(2 * 60 * 60, NEEDS_YOU_ALERT, FINISHED_ALERT)
+NEWS = 10  # seconds that a new alert comes before older, more urgent ones
 LONG_TURN = 30
 
 WAITING = {"permission_prompt", "elicitation_dialog", "elicitation_url_dialog"}
@@ -70,12 +73,13 @@ def current(sessions, now):
 
 
 def alert_for(sessions, now):
+    alerts = []
     for session in current(sessions, now):
         age = now - session["since"]
         finished = session["state"] in ("done", "error") and session["since"] - session["turn"] >= LONG_TURN
         if session["state"] == "needs you" and age < NEEDS_YOU_ALERT or finished and age < FINISHED_ALERT:
-            return session["project"], session["state"], session["since"]
-    return None
+            alerts.append((session["project"], session["state"], session["since"]))
+    return min(alerts, key=lambda alert: now - alert[2] >= NEWS, default=None)
 
 
 def render(sessions, now):
@@ -109,15 +113,15 @@ def render(sessions, now):
     return image
 
 
-def badge(project, state):
-    """A pill such as "website needs you", with see-through corners."""
+def badge(project, state, waiting):
+    """A pill such as "website needs you" or "2 sessions need you", with see-through corners."""
     font, room = font_for(project, 16, True), SIZE - 40
     label = {"error": "failed"}.get(state, state)
     if font.getlength(f"{project} {label}") > room:
         while project and font.getlength(f"{project}… {label}") > room:
             project = project[:-1]
         project += "…"
-    text = f"{project} {label}"
+    text = f"{waiting} sessions need you" if state == "needs you" and waiting > 1 else f"{project} {label}"
     size = round(font.getlength(text)) + 24, BADGE_HEIGHT
     corners = Image.new("L", (size[0] * 4, size[1] * 4))
     ImageDraw.Draw(corners).rounded_rectangle((0, 0, size[0] * 4 - 1, size[1] * 4 - 1), size[1] * 2, 255)
@@ -151,11 +155,17 @@ def station():
 
     def event():
         nonlocal alert
-        alert = alert_for(follower.read(), time.time())
+        now = time.time()
+        alert = alert_for(follower.read(), now)
+        if alert:  # the count is part of the event, so the badge is redrawn when it changes
+            project, state, since = alert
+            waiting = sum(s["state"] == "needs you" and now - s["since"] < NEEDS_YOU_ALERT
+                          for s in current(follower.sessions, now))
+            alert = project, state, waiting, since
         return alert
 
     return cube.Station("claude", event, lambda: render(follower.sessions, time.time()),
-                        badge=lambda: badge(*alert[:2]))
+                        badge=lambda: badge(*alert[:3]))
 
 
 if __name__ == "__main__":

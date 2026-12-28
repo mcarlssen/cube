@@ -74,15 +74,22 @@ You can also run one station on its own, but don't run several that way, because
 
 - `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, it gives the screen back. If you chose Spotify yourself, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format. While Blackbox records, green bars show your microphone and blue bars show the Mac's audio. The script measures these itself, so they don't prove that Blackbox is saving sound, and your bars still move when you mute yourself in the call app. The first recording asks for the Screen & System Audio Recording and Microphone permissions for Terminal; restart the script after you allow them. This needs macOS 15 or later. Only loudness is measured, and no audio is kept.
-- When a Claude Code session needs your permission or an answer, the badge stays for up to a minute. When a task longer than 30 seconds finishes or fails, it stays for 10 seconds. Choose Claude on the dial to see all sessions. Text and pictures lose their bottom 24 rows after a badge, because the cube can't redraw them.
+- When a Claude Code session needs your permission or an answer, the badge stays until you respond, for up to 2 hours. When a task longer than 30 seconds finishes or fails, it stays for 10 seconds. Choose Claude on the dial to see all sessions. Text and pictures lose their bottom 24 rows after a badge, because the cube can't redraw them.
 - `auri.py` needs firmware version 6. When Auri hears a bird, it takes the screen until 20 seconds after the last detection. If you choose another station, it stays away until the birds have been quiet for 20 seconds. Birds on Auri's ignore list, ones you rejected and ones from audio files don't count. Photos come from Wikipedia, which receives the bird's scientific name; without one, the cube shows text only.
+
+To change how long badges stay, set either of these before you start the script, or add them to `~/.zshrc` to keep them:
+
+```bash
+export CUBE_NEEDS_YOU_MINUTES=30   # 120 if not set
+export CUBE_DONE_SECONDS=60        # 10 if not set; also for failed tasks
+```
 
 ### Set up the Claude station
 
 Merge the `hooks` from [`claude-hooks.json`](claude-hooks.json) into `~/.claude/settings.json`. They need `jq`, which recent versions of macOS include. Each hook adds a line to `~/.claude/cube-events.jsonl` with the time, event, session ID and folder. Prompts, replies and commands are not logged.
 
 - It covers Claude Code sessions on this Mac, not cloud sessions.
-- Claude Code doesn't report when you approve a request, so "Needs you" stays on the Claude station until the approved command finishes.
+- Claude Code doesn't report when you approve a request, so "needs you" stays until the approved command finishes.
 
 ## Control it from scripts
 
