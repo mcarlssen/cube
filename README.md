@@ -47,7 +47,13 @@ The cube trusts whatever is in `firmware` on `main`, so anyone who can push ther
 
 ## Spotify, Blackbox, Claude and Auri
 
-These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs their dependencies on first run. Leave them open in Terminal:
+These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs their dependencies on first run. Start them all and leave Terminal open:
+
+```bash
+./all.sh <cube-ip>
+```
+
+The cube keeps showing what it was showing, and you choose stations with the dial. Ctrl+C stops them all. You can also run just the ones you want:
 
 ```bash
 ./player.py <cube-ip>
@@ -56,7 +62,7 @@ These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs th
 ./auri.py <cube-ip>
 ```
 
-`player.py` and `blackbox.py` take the screen when they start. After that the dial decides, so you can run them all and switch between them.
+`player.py` and `blackbox.py` take the screen when you start them on their own. After that the dial decides, so you can run them all and switch between them.
 
 - `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format. While Blackbox records, green bars show your microphone and blue bars show the Mac's audio. The script measures these itself, so they don't prove that Blackbox is saving sound, and your bars still move when you mute yourself in the call app. The first recording asks for the Screen & System Audio Recording and Microphone permissions for Terminal; restart the script after you allow them. This needs macOS 15 or later. Only loudness is measured, and no audio is kept.
@@ -105,6 +111,7 @@ To add a station of your own, write a function that returns a 240×240 Pillow im
 | `make_stopped.py` | Redraws `stopped.png`, the turntable shown when Spotify is stopped (macOS only) |
 | `release.sh` | Builds the next version into `firmware/` |
 | `levels.py` | Measures the microphone and Mac audio for the Blackbox station |
+| `all.sh` | Runs all four Mac scripts together |
 | `cube.py` | Shared by the Mac scripts to send frames |
 
 Temperatures are in Fahrenheit, the clock is 12-hour, and it dims from 5 PM to 7 AM. To change these, edit `src/main.cpp` and `src/clock.h`.

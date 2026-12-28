@@ -37,19 +37,21 @@ def select(host, station, home=None):
     return check_in(host, station)
 
 
-def run(host, station, frame, alert=None, interval=1, patient=False):
+def run(host, station, frame, alert=None, interval=1, patient=False, wait=False):
     """Keep the cube showing whatever frame() returns while the station is selected.
 
-    Without alert, the station is selected at launch. With it, the station takes the screen when
+    Without alert, the station is selected at launch, unless wait is set. With it, the station takes the screen when
     alert() returns a new value, and gives it back when alert() returns None.
     A patient station waits for another station's alert to finish before it shows its own.
     """
-    claimed, epoch, shown = alert is not None, None, None
+    claimed, epoch, shown = wait or alert is not None, None, None
     alerted = previous = None
     if alert:
         print("Running. The cube switches to this station when there is an alert. Press Ctrl+C to stop.")
+    elif wait:
+        print(f"Running. Choose this station at http://{host}, or press Ctrl+C to stop.")
     while True:
-        started = time.monotonic()
+        started, pause = time.monotonic(), 1
         try:
             if not claimed:
                 select(host, station)
@@ -76,6 +78,7 @@ def run(host, station, frame, alert=None, interval=1, patient=False):
             if turn["epoch"] != epoch:
                 epoch, shown = turn["epoch"], None
             if turn["selected"]:
+                pause = interval
                 image = frame()
                 if shown is None:
                     send(host, station, image)
@@ -86,13 +89,14 @@ def run(host, station, frame, alert=None, interval=1, patient=False):
             print(error, file=sys.stderr)
             shown = None
             time.sleep(2)
-        time.sleep(max(0, interval - (time.monotonic() - started)))
+        time.sleep(max(0, pause - (time.monotonic() - started)))
 
 
 def start(usage, station, frame, alert=None, interval=1, patient=False):
-    if len(sys.argv) != 2:
+    """Run from the command line. all.sh adds --wait so its stations don't compete for the screen."""
+    if len(sys.argv) != 2 and sys.argv[2:] != ["--wait"]:
         sys.exit(usage)
     try:
-        run(sys.argv[1], station, frame, alert, interval, patient)
+        run(sys.argv[1], station, frame, alert, interval, patient, wait=len(sys.argv) == 3)
     except KeyboardInterrupt:
         pass
