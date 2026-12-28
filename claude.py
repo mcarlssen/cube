@@ -127,7 +127,12 @@ class Follower:
         return self.sessions
 
 
-if __name__ == "__main__":
+def station():
+    """Has the screen when a session needs you or has just finished a long task."""
     follower = Follower()
-    cube.start(__doc__, "claude", lambda: render(follower.read(), time.time()),
-               lambda: alert_for(follower.read(), time.time()))
+    return cube.Station("claude", lambda: alert_for(follower.read(), time.time()),
+                        lambda: render(follower.sessions, time.time()))
+
+
+if __name__ == "__main__":
+    cube.start(__doc__, station())

@@ -115,18 +115,27 @@ def stopped_screen():
     return Image.open(Path(__file__).with_name("stopped.png")).convert("RGB")
 
 
-def player():
-    """Return a function that draws the current frame, fetching art only when the track changes."""
-    shown = background = paused_at = None
+def station():
+    """Has the screen while music plays, and for a short pause."""
+    track = shown = background = None
+    paused_at = float("-inf")  # music already paused at launch isn't an event
 
-    def frame():
-        nonlocal shown, background, paused_at
+    def event():
+        nonlocal track, paused_at
         track = now_playing()
-        if track is None or track["playing"]:
+        if track is None:
+            paused_at = float("-inf")
+        elif track["playing"]:
             paused_at = None
         elif paused_at is None:
             paused_at = time.monotonic()
-        if track is None or paused_at is not None and time.monotonic() - paused_at >= STOPPED_AFTER:
+        if paused_at is not None and time.monotonic() - paused_at >= STOPPED_AFTER:
+            track = None
+        return "playing" if track else None
+
+    def frame():
+        nonlocal shown, background
+        if track is None:
             return stopped_screen()
         identity = (track["title"], track["artist"], track["album"], track["art"])
         if identity != shown:
@@ -134,8 +143,8 @@ def player():
             shown = identity
         return render(background, track)
 
-    return frame
+    return cube.Station("spotify", event, frame)
 
 
 if __name__ == "__main__":
-    cube.start(__doc__, "spotify", player())
+    cube.start(__doc__, station())

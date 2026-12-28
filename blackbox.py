@@ -10,7 +10,6 @@ the cube also shows how loud you (green, up) and the Mac's audio (blue, down) ar
 """
 import re
 import subprocess
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -148,18 +147,22 @@ def render(status, now, bars=None):
 
 
 def station():
-    """Return a function that draws the current frame, reading the log at most once a second."""
-    listener, status, read_at = Listener(), None, 0
+    """Has the screen for as long as Blackbox records."""
+    listener, status = Listener(), None
+
+    def recording():
+        return status["state"] in ("recording", "ending", "stalled")
+
+    def event():
+        nonlocal status
+        status = read_status()
+        return status["started"] if recording() else None
 
     def frame():
-        nonlocal status, read_at
-        if status is None or time.monotonic() - read_at >= 1:
-            status, read_at = read_status(), time.monotonic()
-        live = status["state"] in ("recording", "ending", "stalled")
-        return render(status, datetime.now(timezone.utc), listener.bars() if live else None)
+        return render(status, datetime.now(timezone.utc), listener.bars() if recording() else None)
 
-    return frame
+    return cube.Station("blackbox", event, frame, 0.2)
 
 
 if __name__ == "__main__":
-    cube.start(__doc__, "blackbox", station(), interval=0.2)
+    cube.start(__doc__, station())

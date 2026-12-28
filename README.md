@@ -50,10 +50,19 @@ The cube trusts whatever is in `firmware` on `main`, so anyone who can push ther
 These scripts need macOS and [uv](https://docs.astral.sh/uv/), which installs their dependencies on first run. Start them all and leave Terminal open:
 
 ```bash
-./all.sh <cube-ip>
+./all.py <cube-ip>
 ```
 
-The cube keeps showing what it was showing, and you choose stations with the dial. Ctrl+C stops them all. You can also run just the ones you want:
+Each station takes the screen when it has something to show. When several do, the first in this list wins:
+
+1. Claude, when a session needs you or a long task ends
+2. Auri, when it hears a bird
+3. Blackbox, while it records
+4. Spotify, while music plays
+
+When nothing is happening, the cube goes back to the station you last chose, or to the clock if that was text or a picture. If you choose another station while something is showing, it stays away until its next event. To change the order, edit `all.py`.
+
+You can also run one station on its own, but don't run several that way, because they would compete for the screen:
 
 ```bash
 ./player.py <cube-ip>
@@ -62,12 +71,10 @@ The cube keeps showing what it was showing, and you choose stations with the dia
 ./auri.py <cube-ip>
 ```
 
-`player.py` and `blackbox.py` take the screen when you start them on their own. After that the dial decides, so you can run them all and switch between them.
-
-- `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, the cube shows a "Stopped" screen.
+- `player.py` reads the Spotify desktop app, so it needs no API key. macOS asks for permission the first time. When Spotify is closed, or paused for 10 seconds, it gives the screen back. If you chose Spotify yourself, the cube shows a "Stopped" screen.
 - `blackbox.py` follows Blackbox's log file, because the app has no status API. It was written for version 0.9.7, and a later version could change the log format. While Blackbox records, green bars show your microphone and blue bars show the Mac's audio. The script measures these itself, so they don't prove that Blackbox is saving sound, and your bars still move when you mute yourself in the call app. The first recording asks for the Screen & System Audio Recording and Microphone permissions for Terminal; restart the script after you allow them. This needs macOS 15 or later. Only loudness is measured, and no audio is kept.
-- `claude.py` waits in the background. When a Claude Code session needs your permission or an answer, it takes the screen for up to a minute. When a task longer than 30 seconds finishes or fails, it takes the screen for 10 seconds. Then the cube returns to the previous station, or to the clock if it was showing text or a picture.
-- `auri.py` also waits in the background, and needs firmware version 6. When Auri hears a bird, it takes the screen until 20 seconds after the last detection. Choose another station and it stays away until the birds have been quiet for 20 seconds. It waits for Claude's alerts, and Claude can interrupt it. Birds on Auri's ignore list, ones you rejected and ones from audio files don't count. Photos come from Wikipedia, which receives the bird's scientific name; without one, the cube shows text only.
+- When a Claude Code session needs your permission or an answer, `claude.py` takes the screen for up to a minute. When a task longer than 30 seconds finishes or fails, it takes the screen for 10 seconds.
+- `auri.py` needs firmware version 6. When Auri hears a bird, it takes the screen until 20 seconds after the last detection. If you choose another station, it stays away until the birds have been quiet for 20 seconds. Birds on Auri's ignore list, ones you rejected and ones from audio files don't count. Photos come from Wikipedia, which receives the bird's scientific name; without one, the cube shows text only.
 
 ### Set up the Claude station
 
@@ -97,7 +104,7 @@ curl http://<cube-ip>/image -F image=@out.raw
 
 A full image takes about a second to send, so video isn't practical.
 
-To add a station of your own, write a function that returns a 240×240 Pillow image and pass it to `cube.start`, as `blackbox.py` does. To interrupt other stations, also pass an alert function, as `claude.py` does. Then add its name to `src/main.cpp` and `page.html`.
+To add a station of your own, make a `cube.Station` from two functions, as `claude.py` does. One returns a value while there is something to show, and the other returns a 240×240 Pillow image. Add the station to `all.py`, and its name to `src/main.cpp` and `page.html`.
 
 ## Development
 
@@ -111,8 +118,8 @@ To add a station of your own, write a function that returns a 240×240 Pillow im
 | `make_stopped.py` | Redraws `stopped.png`, the turntable shown when Spotify is stopped (macOS only) |
 | `release.sh` | Builds the next version into `firmware/` |
 | `levels.py` | Measures the microphone and Mac audio for the Blackbox station |
-| `all.sh` | Runs all four Mac scripts together |
-| `cube.py` | Shared by the Mac scripts to send frames |
+| `all.py` | Runs all four stations together, in order of priority |
+| `cube.py` | Decides which station has the screen, and sends its frames |
 
 Temperatures are in Fahrenheit, the clock is 12-hour, and it dims from 5 PM to 7 AM. To change these, edit `src/main.cpp` and `src/clock.h`.
 
@@ -121,6 +128,7 @@ You need [PlatformIO](https://platformio.org/install/cli). To release a version,
 Run the script tests with:
 
 ```bash
+uv run test_cube.py
 uv run test_player.py
 uv run test_blackbox.py
 uv run test_claude.py

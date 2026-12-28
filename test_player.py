@@ -18,16 +18,18 @@ assert player.clock(3_725_000) == "62:05"
 assert player.parse("\n") is None
 player.now_playing = lambda: None
 stopped = player.stopped_screen().tobytes()
-assert player.player()().tobytes() == stopped
+spotify = player.station()
+assert spotify.event() is None and spotify.frame().tobytes() == stopped
 
 now = 0
 player.time.monotonic = lambda: now
-frame = player.player()
-for now, playing, expect_stopped in [(0, True, False), (60, False, False), (69, False, False), (70, False, True),
+spotify = player.station()
+for now, playing, expect_stopped in [(-1, False, True), (0, True, False), (60, False, False), (69, False, False), (70, False, True),
                                      (75, True, False), (80, False, False), (90, False, True)]:
     player.now_playing = lambda: {"playing": playing, "position": 0, "duration": 1, "art": "", "title": "a",
                                   "artist": "b", "album": "c"}
-    assert (frame().tobytes() == stopped) == expect_stopped, now
+    assert (spotify.event() is None) == expect_stopped, now
+    assert (spotify.frame().tobytes() == stopped) == expect_stopped, now
 
 advert = player.parse("playing\n1000\n30000\n\nAdvertisement\n\n\n")
 assert (advert["title"], advert["artist"], advert["album"]) == ("Advertisement", "", "")

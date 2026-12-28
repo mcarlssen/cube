@@ -1,7 +1,7 @@
-"""Draw on the cube whenever this script's station is selected."""
-import subprocess
+"""Choose which station the cube shows, and draw it."""
 import sys
 import time
+from typing import Callable, NamedTuple
 
 import numpy
 import requests
@@ -30,73 +30,108 @@ def check_in(host, station):
     return post(host, "/checkin", data={"station": station}).json()
 
 
-def select(host, station, home=None):
-    """home is the station an alert interrupted, so that another alert can find its way back too."""
-    check_in(host, station)
-    post(host, "/mode", data={"name": station, "home": home} if home else {"name": station})
-    return check_in(host, station)
+class Station(NamedTuple):
+    name: str
+    event: Callable  # called every second; returns a value while the station has something to show, else None
+    frame: Callable  # returns the image to show, after event() has run
+    interval: float = 1  # seconds between frames
 
 
-def run(host, station, frame, alert=None, interval=1, patient=False, wait=False):
-    """Keep the cube showing whatever frame() returns while the station is selected.
+class Chooser:
+    """Decides what the cube shows: the first station with an event, or else what was showing before.
 
-    Without alert, the station is selected at launch, unless wait is set. With it, the station takes the screen when
-    alert() returns a new value, and gives it back when alert() returns None.
-    A patient station waits for another station's alert to finish before it shows its own.
+    Choosing a station on the cube dismisses the events of that moment. A dismissed event stays
+    dismissed until it ends or changes.
     """
-    claimed, epoch, shown = wait or alert is not None, None, None
-    alerted = previous = None
-    if alert:
-        print("Running. The cube switches to this station when there is an alert. Press Ctrl+C to stop.")
-    elif wait:
-        print(f"Running. Choose this station at http://{host}, or press Ctrl+C to stop.")
+
+    def __init__(self, names):
+        self.names = names  # highest priority first
+        self.rest = self.expected = None
+        self.dismissed = {}
+
+    def choose(self, mode, events, reconnected=False):
+        if mode != self.expected:
+            if self.expected is not None and not reconnected:
+                self.dismissed = dict(events)
+            # After lost contact nobody chose this: the cube restarted, or never got the last request.
+            if not reconnected or mode not in self.names:
+                self.rest = mode
+        self.dismissed = {name: event for name, event in self.dismissed.items() if event == events.get(name)}
+        active = (n for n in self.names if events.get(n) is not None and n not in self.dismissed)
+        self.expected = next(active, self.rest)
+        if self.expected != mode and self.expected in ("text", "picture"):
+            self.expected = self.rest = "clock"  # the cube doesn't keep text and pictures
+        return self.expected
+
+
+def poll(stations, complaints):
+    """Ask every station for its event. One that fails has none, and doesn't stop the others."""
+    events = {}
+    for station in stations:
+        try:
+            events[station.name] = station.event()
+            complaints.pop(station.name, None)
+        except (Exception, SystemExit) as error:
+            if complaints.get(station.name) != str(error):
+                print(f"{station.name}: {error}", file=sys.stderr)
+            complaints[station.name] = str(error)
+    return events
+
+
+def run(host, *stations):
+    """Show the stations on the cube, highest priority first."""
+    by_name = {station.name: station for station in stations}
+    chooser, complaints, events, checked_in = Chooser(list(by_name)), {}, {}, {}
+    epoch = shown = None
+    polled_at, reconnected = float("-inf"), False
+    print(f"Running {', '.join(by_name)} at http://{host}. Press Ctrl+C to stop.")
     while True:
         started, pause = time.monotonic(), 1
         try:
-            if not claimed:
-                select(host, station)
-                claimed = True
-                print(f"Running. Choose another station at http://{host}, or press Ctrl+C to stop.")
-            turn = check_in(host, station)
-            if alert:
-                current = alert()
-                if not turn["selected"]:
-                    previous = None
-                if current and current != alerted and not turn["selected"]:
-                    state = requests.get(f"http://{host}/state", timeout=10).json()
-                    interrupted = state.get("home")  # set while another station's alert has the screen
-                    if patient and interrupted:
-                        current = alerted
-                    else:
-                        previous = interrupted or state["mode"]
-                        turn = select(host, station, previous)
-                elif previous and not current:
-                    # The cube doesn't keep text and pictures, so it can't return to them.
-                    post(host, "/mode", data={"name": "clock" if previous in ("text", "picture") else previous})
-                    previous, turn["selected"] = None, False
-                alerted = current
-            if turn["epoch"] != epoch:
-                epoch, shown = turn["epoch"], None
-            if turn["selected"]:
-                pause = interval
-                image = frame()
+            if started - polled_at >= 0.9:
+                events, polled_at = poll(stations, complaints), started
+            for name in by_name:  # the cube forgets a station after 15 seconds
+                if started - checked_in.get(name, float("-inf")) >= 5:
+                    check_in(host, name)
+                    checked_in[name] = started
+
+            # Checking in with the expected station is enough to notice that another was chosen.
+            mode = chooser.expected
+            turn = check_in(host, mode) if mode in by_name else None
+            if not (turn and turn["selected"]):
+                mode = requests.get(f"http://{host}/state", timeout=10).json()["mode"]
+            target = chooser.choose(mode, events, reconnected)
+            reconnected = False
+            if target != mode:
+                post(host, "/mode", data={"name": target})
+            station = by_name.get(target)
+            if station:
+                if target != mode or not (turn and turn["selected"]):
+                    turn = check_in(host, target)
+                if turn["epoch"] != epoch:
+                    epoch, shown = turn["epoch"], None
+                pause = station.interval
+                image = station.frame()
                 if shown is None:
-                    send(host, station, image)
+                    send(host, target, image)
                 elif changed := ImageChops.difference(image, shown).getbbox():
-                    send(host, station, image, changed[1], changed[3])
+                    send(host, target, image, changed[1], changed[3])
                 shown = image
-        except (requests.RequestException, subprocess.SubprocessError) as error:
+        except requests.RequestException as error:
             print(error, file=sys.stderr)
+            shown, reconnected = None, True
+            time.sleep(2)
+        except Exception as error:
+            print(f"{chooser.expected}: {error}", file=sys.stderr)
             shown = None
             time.sleep(2)
         time.sleep(max(0, pause - (time.monotonic() - started)))
 
 
-def start(usage, station, frame, alert=None, interval=1, patient=False):
-    """Run from the command line. all.sh adds --wait so its stations don't compete for the screen."""
-    if len(sys.argv) != 2 and sys.argv[2:] != ["--wait"]:
+def start(usage, *stations):
+    if len(sys.argv) != 2:
         sys.exit(usage)
     try:
-        run(sys.argv[1], station, frame, alert, interval, patient, wait=len(sys.argv) == 3)
+        run(sys.argv[1], *stations)
     except KeyboardInterrupt:
         pass

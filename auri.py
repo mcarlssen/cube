@@ -158,12 +158,20 @@ def follower():
     return read
 
 
-if __name__ == "__main__":
-    heard, photo = follower(), photos()
+def station():
+    """Has the screen while birds sing."""
+    heard, photo, birds = follower(), photos(), []
+
+    def event():
+        nonlocal birds
+        birds = heard()
+        return alert_for(birds, datetime.now(timezone.utc))
 
     def frame():
-        birds = heard()
         return render(birds, datetime.now(timezone.utc), photo(birds[0]["scientific"]) if birds else None)
 
-    cube.start(__doc__, "auri", frame,
-               lambda: alert_for(heard(), datetime.now(timezone.utc)), patient=True)
+    return cube.Station("auri", event, frame)
+
+
+if __name__ == "__main__":
+    cube.start(__doc__, station())
